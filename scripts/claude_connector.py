@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import Iterable, Mapping
+from collections.abc import Iterable, Mapping
 
 IRREVERSIBLE_ACTIONS = {
     "delete",
