@@ -35,3 +35,9 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - Lokaler Preflight meldet erwartungsgemäß fehlendes `OPENROUTER_API_KEY` und belegte Ports 4000/5678; er hat keine Dienste gestartet.
 - Ruff ist in dieser Offline-Umgebung nicht installiert; der CI-Job installiert Ruff vor dem Lint-Lauf.
 - WEITER HIER: Im CI-Run Ruff-Ergebnis prüfen; für erfolgreiches lokales Preflight alle `.env.example`-Variablen setzen und Ports 4000/5678 freigeben.
+
+## Lokales Gedächtnis – 2026-12-14
+- Standardbibliotheks-Implementierung für Themenbaum, SQLite-Speicher und Hashing-/Kosinus-Suche ergänzt.
+- Nur `memory/example/**` ist freigegeben; sonstige Gedächtnis-Inhalte bleiben lokal/privat ignoriert.
+- Dokumentation zu lokalem Inhalt und späterem Graph-/Ultron-Ausbau ergänzt.
+- WEITER HIER: Gedächtnis-Unit-Tests und Git-Ignore-Regeln prüfen.

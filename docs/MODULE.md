@@ -21,6 +21,13 @@ Geschützte Muster bleiben lokal; die öffentliche Vorlage enthält nur generisc
 Die ebenfalls KI-freie `flashcards.py`-Hilfsfunktion erstellt Karten aus
 `Begriff: Erklärung`-Zeilen und kann sie als TSV exportieren.
 
+## Generisches Gedächtnis
+`scripts/memory/memory.py` bildet einen lokalen Themenbaum mit SQLite und
+Vektor-Ähnlichkeitssuche ab. `HashingEmbedder` ist der deterministische Offline-
+Fallback; echte Inhalte bleiben lokal/privat und sind durch `.gitignore`
+ausgeschlossen. Ein echter Embedder kann später separat ergänzt werden. Ein
+semantischer Graph bzw. Ultron ist für eine spätere Erweiterung vorgesehen.
+
 ## Beispiel-Struktur
 ```
 skills/<modulname>/
