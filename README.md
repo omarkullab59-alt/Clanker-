@@ -1,67 +1,94 @@
 # Clanker
 
-Clanker ist ein **universelles Integrations-/Steuerungs-System**: ein Dach, das bestehende Open-Source-KI-Werkzeuge
-zu einem Ganzen verbindet und beliebige **Module** aufnehmen kann. Der Kern ist bewusst allgemein gehalten – er weiß
-nichts über ein einzelnes Anwendungsfeld. Fachliches steckt in den Modulen.
+**Dein eigener KI-Koordinator – lokal, offen und kostenlos.** Clanker ist ein universelles Dach, das bestehende
+Open-Source-KI-Werkzeuge zu einem Ganzen verbindet: ein Agent, der Aufgaben in natürlicher Sprache annimmt, über
+viele **kostenlose** KI-Anbieter spricht, Abläufe automatisiert und beliebige **Module** aufnimmt – gesteuert über
+einen Chat, später über Stimme und ein eigenes Cockpit.
+
+Der Kern ist bewusst **anwendungsneutral**: Er weiß nichts über ein einzelnes Fachgebiet. Alles Fachliche steckt in
+Modulen. So bleibt derselbe Kern für Studium, Recherche, Automatisierung oder eigene Ideen nutzbar.
 
 > Dieses Repo enthält **eigenen** Code (Verbindungen, Skills, Workflows, Konfig-Vorlagen, Doku).
-> Die externen Werkzeuge werden **referenziert/installiert**, nicht hineinkopiert. Siehe `ATTRIBUTION.md`.
+> Externe Werkzeuge werden **referenziert/installiert**, nicht hineinkopiert. Siehe `ATTRIBUTION.md`.
 
-## Kern-Architektur (universell)
+## Was Clanker besonders macht
+- 🆓 **Keine KI-Kosten.** Standard sind kostenlose Cloud-Anbieter (Gemini, Groq, OpenRouter, NVIDIA NIM) über einen
+  Router mit automatischem Fallback. Kein Bezahlmodell, keine Kreditkarte nötig.
+- 🏠 **Lokal zuerst.** Läuft auf deinem eigenen Host; privater Fernzugriff über Tailscale, nichts offen im Internet.
+  Lokale Modelle (Ollama) optional als Zusatz, nie als Pflicht.
+- 🧩 **Universeller Kern + Module.** Ein Fundament, beliebig viele Module. Privates bleibt in privaten Modulen.
+- 🔒 **Sicher by default.** Schlüssel nur in `.env`, Bestätigungs-Gate für alles Unumkehrbare, keine fremden Cookies/Logins.
+- 🔄 **Kontrolliertes Selbst-Update.** Neue Versionen/Modelle nur über: Vorschlag → Test (CI) → Freigabe → Deploy → Rollback.
+
+## Kern-Architektur
 | Schicht | Werkzeug | Rolle |
 |---|---|---|
-| Agent-Fundament | **OpenClaw** (MIT) | Hülle/Agent, nimmt Aufgaben in natürlicher Sprache an, Skill-System, lebt in Messengern |
-| Anbieter-Router | **LiteLLM** (MIT) | Eine neutrale Schnittstelle über viele KI-Anbieter (frei + lokal) |
+| Agent-Fundament | **OpenClaw** (MIT) | Agent-Hülle, Aufgaben in natürlicher Sprache, Skill-System, lebt im Web-Chat & Messengern |
+| Anbieter-Router | **LiteLLM** (MIT) | Eine neutrale Schnittstelle über viele KI-Anbieter (frei + lokal), automatische Fallbacks |
 | Lokale Modelle | **Ollama** (optional) | Lokales Modell auf eigener Hardware – optional, nie Pflicht |
 | Automatisierung | **n8n** (fair-code) | Beliebige Abläufe/Workflows |
-| CEO/Qualität | **Claude (Pro)** | Prüft/leitet, baut Skills mit – macht Aufgaben nicht selbst |
-| Später | **Ultron** (geteiltes Gedächtnis/Skills), **Whisper** (Sprache) | Universelle Erweiterungen |
+| CEO/Qualität | **Claude** | Prüft/leitet, baut Skills mit – macht Aufgaben nicht selbst |
+| Später | **Ultron** (geteiltes Gedächtnis/Skills), **Whisper/Piper** (Stimme) | Universelle Erweiterungen |
 
 OpenClaw ist der **eine** Motor. OpenJarvis (Apache-2.0) bleibt Rückfall. Ultron ist eine Schicht für später.
-Der Kern ist anwendungsneutral – jedes Fachgebiet kommt als eigenes Modul dazu.
 
 ```mermaid
 flowchart TB
     Claude["Claude (CEO / Qualität)"] -. prüft & leitet .-> OpenClaw
     OpenClaw["OpenClaw<br/>Agent & Skills"] --> LiteLLM["LiteLLM<br/>Anbieter-Router"]
-    LiteLLM --> Cloud["Freie Cloud-Anbieter"]
+    LiteLLM --> Cloud["Freie Cloud-Anbieter<br/>Gemini · Groq · OpenRouter · NVIDIA"]
     LiteLLM -. optional .-> Ollama["Ollama<br/>lokale Modelle"]
     OpenClaw --> N8N["n8n<br/>Automatisierung"]
     OpenClaw --> Modules["Module<br/>StudyPilot, weitere Skills"]
     N8N --> Modules
 ```
 
-## Module (auf dem Kern)
-Fachliches kommt als Modul dazu (OpenClaw-Skill unter `skills/`). **Private oder persönliche Module** gehören in ein
-eigenes, privates Repo und werden lokal eingehängt – **nicht** in dieses öffentliche Repo. Siehe `docs/MODULE.md`.
+## Schnellstart
+```bash
+cp .env.example .env          # mindestens einen freien Schlüssel eintragen (.env wird nie committet)
+docker compose up -d          # startet LiteLLM (:4000) + n8n (:5678)
+# OpenClaw separat aufsetzen – siehe docs/PHASEN.md, Phase 1 (erst lokaler Web-Chat auf 127.0.0.1)
+```
+Für ein Ubuntu-System installiert `scripts/install.sh` git, Docker + Compose, Node 24 und Tailscale (ohne Dienste zu
+starten oder Secrets anzulegen; benötigt `sudo`). `scripts/bootstrap.sh --check` prüft Voraussetzungen, ohne zu
+installieren; `scripts/bootstrap.sh` installiert Fehlendes und startet LiteLLM+n8n.
+`make test`, `make lint`, `make preflight` führen lokale Prüfungen aus (Preflight startet keine Dienste und gibt
+niemals Secret-Werte aus). Backup/Restore: `scripts/backup.sh [ziel]`, `scripts/restore.sh <backup> --dry-run`
+(Ersetzen erst mit `--force`).
+
+## Oberfläche: Cockpit & Stimme (in Arbeit)
+Ein eigenes, dunkles Sci-Fi-Kommando-Cockpit (Web, iPad/Handy-tauglich) zeigt Live-Status, Chat und ein Aktivitäts-Log
+mit Zustands-Farblogik. Eine optische Vorlage liegt unter `design/cockpit-prototype/`. Dazu eine lokale Sprach-Pipeline
+(Weckwort → Whisper → LLM → Piper). Eigenes Design, bewusst **kein** Nachbau fremder Marken.
+
+## Module
+Fachliches kommt als Modul (OpenClaw-Skill unter `skills/`). Als Vorlage dient das neutrale Beispiel
+`skills/studypilot/` (nur Beispieldaten). **Private/persönliche Module** gehören in ein eigenes, privates Repo und
+werden lokal eingehängt – **nicht** in dieses öffentliche Repo. Details: `docs/MODULE.md`.
 
 ## Harte Regeln (Kern, universell)
 - Keine KI-Kosten, keine kostenpflichtigen APIs/Fallbacks. Standard = kostenlose Cloud-KI.
 - Lokale Modelle nur als optionaler Zusatz, nie Hauptmotor.
 - Nur offizielle/quelloffene Wege. Kein Login-Scraping, keine fremden Cookies.
-- Schlüssel ausschließlich in `.env` (siehe `.env.example`). `.env` wird nie committet.
-- Handeln nur mit Bestätigung bei Unumkehrbarem/Sicherheitskritischem.
+- Schlüssel ausschließlich in `.env` (siehe `.env.example`); `.env` wird nie committet.
+- Handeln nur mit Bestätigung bei Unumkehrbarem/Sicherheitskritischem; Gateway nur an `127.0.0.1`.
 - Lizenzen beachten und Urheber nennen (`ATTRIBUTION.md`).
 
-(Modul-spezifische Regeln – z. B. Zitatprüfung, Datei-Sperren – stehen beim jeweiligen Modul in `docs/MODULE.md`.)
+(Modul-spezifische Regeln – z. B. Zitatprüfung, Datei-Sperren, keine Quiz-/Benotungs-Automatik – stehen beim jeweiligen Modul.)
 
-## Aufbau (Kurz)
-1. `cp .env.example .env` und Schlüssel eintragen.
-2. `docker compose up -d` startet n8n + LiteLLM.
-3. OpenClaw separat aufsetzen (siehe `docs/PHASEN.md`, Phase 1). Für den ersten Test den lokalen Web-Chat auf 127.0.0.1 nutzen; Messenger werden erst später freigeschaltet.
-4. Fortschritt in `docs/FORTSCHRITT.md` pflegen.
+## Roadmap
+| Phase | Inhalt | Status |
+|---|---|---|
+| 0 | Entscheidung Motor (OpenClaw) | ✅ |
+| 1 | Kern-Fundament über Web-Chat | ✅ live auf Host |
+| 2 | Neutraler Motor (LiteLLM, freie Anbieter, Fallback) | ✅ live auf Host |
+| 3 | Erstes Modul (Beispiel-Skill) | ✅ |
+| 4 | Automatisierung (n8n-Workflow) | 🔧 in Arbeit |
+| 5 | Claude als CEO/Connector | 🔧 in Arbeit |
+| 6 | Interface: Cockpit + Stimme | ⏳ |
+| 7 | Kontrolliertes Selbst-Update | ⏳ |
 
-Für ein Ubuntu-System kann `scripts/install.sh` git, Docker + Compose, Node 24 und Tailscale installieren,
-ohne Dienste zu starten oder Secrets anzulegen. Das Skript benötigt `sudo`.
-`make test`, `make lint` und `make preflight` führen lokale Prüfungen aus; Preflight startet keine Dienste
-und prüft unter anderem Secrets nur auf Vorhandensein, niemals durch Ausgabe ihrer Werte.
-Preflight benötigt Python 3, Ruby (YAML-Prüfung) und Docker Compose; `scripts/install.sh` installiert Python 3 und Ruby mit.
-`scripts/bootstrap.sh --check` prüft Voraussetzungen, ohne zu installieren oder Dienste zu starten;
-`scripts/bootstrap.sh` installiert fehlende Werkzeuge, prüft erneut und startet LiteLLM+n8n.
-`scripts/openclaw_config.py` schreibt eine OpenClaw-Konfiguration mit Env-SecretRef; vor dem Gateway-Start
-muss `LITELLM_MASTER_KEY` in dessen Prozessumgebung verfügbar sein.
-`scripts/backup.sh [zielordner]` sichert Workflows und lokalen Gedächtnisbaum/SQLite-Dateien.
-`scripts/restore.sh <backup> --dry-run` zeigt eine Wiederherstellung an; tatsächliches Ersetzen verlangt `--force`.
+Details & Protokoll: `docs/MASTERPLAN.md`, `docs/PHASEN.md`, `docs/FORTSCHRITT.md`.
 
 ## Ordnerstruktur
 ```
@@ -70,10 +97,11 @@ clanker/
 ├─ skills/       # eigene OpenClaw-Skills (je Modul ein Ordner)
 ├─ workflows/    # n8n-Workflows als .json
 ├─ config/       # Konfig-Vorlagen (LiteLLM, OpenClaw)
-├─ external/     # Andock-Stellen für eigene Forks (OpenJarvis, Ultron) als Submodule
-└─ .github/      # CI (testet automatisch bei jedem Push)
+├─ design/       # Cockpit-Prototyp (visuelle Vorlage)
+├─ scripts/      # install / bootstrap / preflight / backup / restore
+└─ .github/      # CI (testet & lintet automatisch bei jedem Push)
 ```
 
-## Status
-Phase 0 abgeschlossen. Phase 2 ist konfiguriert; Live-Provider- und Web-Chat-Tests sind noch offen
-(Codespace-DNS-Auflösung zu Gemini/Groq sowie OpenClaw-Gateway-Startproblem). Siehe `docs/FORTSCHRITT.md`.
+## Mitmachen
+Clanker ist offen und freut sich über Sterne ⭐ und Beiträge. Alles läuft über Pull Requests mit grüner CI
+(Tests + Lint), gemerged nach Review. Fang bei `docs/PHASEN.md` an. Lizenz: MIT (siehe `LICENSE`).
