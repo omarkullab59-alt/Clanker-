@@ -3,6 +3,17 @@
 Fortlaufendes Protokoll (nur Kern). Jeder Eintrag: Datum – was getan – was als Nächstes.
 Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spezifisches gehört nicht hierher.
 
+## Phase 7 – Kontrolliertes Selbst-Update – 2026-12-14
+- 20:17 – Branch direkt von `origin/main` vorbereitet; keine Live-Dienste oder Netzaktionen ausgeführt.
+- Dependabot für wöchentliche GitHub-Actions-Updates mit begrenzter PR-Anzahl ergänzt.
+- Offline-Modell-Watch ergänzt: lokale JSON-Fixture wird geprüft, freie Kandidaten werden nur als Vorschlag ausgegeben;
+  keine Provider-Abfrage und keine Config-Aenderung.
+- Update-Guard ergänzt: nur `main`, grünes CI, Backup und ausdrückliche Freigabe erlauben einen manuellen Update-Lauf;
+  das Skript führt weder `git pull`, Installation, Docker noch Deploy aus.
+- Fremde Skills bleiben gesperrt, bis Quelle, Lizenz und Sicherheit separat geprüft und bestätigt sind.
+- 20:19 – Sieben Phase-7-Unit-Tests erfolgreich; Modell-Watch und Update-Guard bleiben offline und ändern nichts.
+- WEITER HIER: Unit-Tests für Modellvorschlag und Update-Gates ausführen, Änderungen als PR gegen `main` öffnen.
+
 ## 2026-12-14
 - Repo-Gerüst „clanker" angelegt (README, LICENSE, ATTRIBUTION, .gitignore, .env.example, docker-compose,
   config-Vorlagen, workflows, docs, CI).

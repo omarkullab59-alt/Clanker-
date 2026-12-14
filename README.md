@@ -85,8 +85,8 @@ werden lokal eingehängt – **nicht** in dieses öffentliche Repo. Details: `do
 | 3 | Erstes Modul (Beispiel-Skill) | ✅ |
 | 4 | Automatisierung (n8n-Workflow) | ✅ |
 | 5 | Claude als CEO/Connector | ✅ |
-| 6 | Interface: Cockpit + Stimme | 🔧 in Arbeit |
-| 7 | Kontrolliertes Selbst-Update | ⏳ |
+| 6 | Interface: Cockpit + Stimme | ✅ |
+| 7 | Kontrolliertes Selbst-Update | 🔧 in Arbeit |
 
 Details & Protokoll: `docs/MASTERPLAN.md`, `docs/PHASEN.md`, `docs/FORTSCHRITT.md`.
 
