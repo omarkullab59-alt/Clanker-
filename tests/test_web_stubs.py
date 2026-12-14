@@ -3,7 +3,6 @@ from pathlib import Path
 
 import pytest
 
-
 ROOT = Path(__file__).parents[1]
 SCRIPT = ROOT / "skills/web/scripts/web_search.py"
 SPEC = importlib.util.spec_from_file_location("web_search_stub", SCRIPT)
