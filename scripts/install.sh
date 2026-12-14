@@ -59,3 +59,5 @@ echo "Keine Dienste wurden dauerhaft gestartet und keine Secrets wurden angelegt
 # sudo apt-get install tesseract-ocr
 # python3 -m pip install pytesseract ocrmypdf
 # python3 -m pip install libretranslate-client
+# python3 -m pip install browser-use
+# python3 -m pip install open-interpreter

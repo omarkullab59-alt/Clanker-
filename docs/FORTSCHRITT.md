@@ -57,3 +57,10 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - Auf dem Server später: `.env` sicher ausfüllen, `scripts/bootstrap.sh --check` ausführen und nach Prüfung bewusst `scripts/bootstrap.sh` starten. Für OpenClaw `LITELLM_MASTER_KEY` in die Gateway-Prozessumgebung exportieren; Konfigurationsdatei enthält nur eine Env-Referenz. Prompt-/Workflow-Vorlagen bei Bedarf manuell prüfen und importieren; Restore erst nach `--dry-run` mit `--force`.
 - 55 Offline-Tests bestanden; `bash -n` und JSON-Validierung erfolgreich. Ruff ist lokal nicht installiert und wurde nicht nachinstalliert; CI muss den vorhandenen Ruff-Job noch bestätigen.
 - WEITER HIER: CI-Ergebnis prüfen; Web-Chat-/Provider-Meilenstein bleibt wegen der bestehenden DNS-/Gateway-Blocker offen.
+
+## Sichere Web-/Computer-Stubs – 2026-12-14
+- Reine Offline-Stubs für `skills/web/` und `skills/computer/` vorbereitet. Web-Suchen und Seitenaufrufe validieren Eingaben, führen aber kein Netz aus.
+- Der Computer-Stub erzeugt nur Trockenlauftexte, blockiert gefährliche Befehlsmuster und unterstützt optional eine Erlaubnisliste.
+- `SECURITY.md` dokumentiert Bestätigungs-Gate, least privilege, Isolation, Nutzungsbedingungen, Cookie-/Login-Verbote und Secret-Behandlung.
+- Browser Use und Open Interpreter stehen nur als kommentierte optionalen Abhängigkeiten in `requirements-optional.txt` und `scripts/install.sh`.
+- WEITER HIER: Unit-Tests ausführen; echte Agenten, Netzzugriffe und Installationen bleiben gesperrt.

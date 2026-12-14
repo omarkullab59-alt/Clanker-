@@ -48,6 +48,13 @@ Vorlagen, keine automatisch ausgeführten Prompts.
 `workflows/weekly-update-template.json` ist ein inaktives, manuell auslösbares
 n8n-Gerüst mit Platzhaltern für neue Dateien, Zusammenfassung und Karten.
 
+## Zukuenftige Web-/Computer-Andockung
+`skills/web/` stellt validierte, reine Platzhalter fuer Web-Suche und Seitenaufruf bereit;
+`skills/computer/` ist ein Befehlsstub, der niemals ausfuehrt. Gefaehrliche Muster werden
+immer blockiert, Erlaubnislisten begrenzen Befehle und `confirm=True` bleibt ein Stub-
+Bestaetigungsfall. Das Sicherheitsdesign steht in `SECURITY.md`. Browser Use bzw.
+Open Interpreter werden erst nach freigegebenem, isoliertem Betrieb angebunden.
+
 ## Beispiel-Struktur
 ```
 skills/<modulname>/

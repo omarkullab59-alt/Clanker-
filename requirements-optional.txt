@@ -7,3 +7,9 @@ ocrmypdf
 
 # Client für einen separat selbst gehosteten LibreTranslate-Dienst
 libretranslate-client
+
+# Browser-Automatisierung fuer spaetere, bestaetigte Web-Aufgaben
+browser-use
+
+# PC-/Terminal-Assistent; erst nach Sicherheits- und Isolationstest aktivieren
+open-interpreter
