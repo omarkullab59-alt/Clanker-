@@ -10,7 +10,7 @@ def test_install_script_has_required_packages():
     assert "docker-compose-plugin" in text
     assert "nvm install 24" in text
     assert "apt-get install -y tailscale" in text
-    assert "apt-get install -y ca-certificates curl gnupg git" in text
+    assert "apt-get install -y ca-certificates curl gnupg git python3 ruby" in text
 
 
 def test_install_script_does_not_create_secrets():

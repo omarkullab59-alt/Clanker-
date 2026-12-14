@@ -15,7 +15,7 @@ else
 fi
 
 $SUDO apt-get update
-$SUDO apt-get install -y ca-certificates curl gnupg git
+$SUDO apt-get install -y ca-certificates curl gnupg git python3 ruby
 
 # Docker-Repository einrichten (offizielle Pakete).
 $SUDO install -m 0755 -d /etc/apt/keyrings
