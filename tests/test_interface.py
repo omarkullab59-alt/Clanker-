@@ -1,0 +1,82 @@
+import threading
+import urllib.error
+import urllib.request
+
+import pytest
+
+from scripts.cockpit_server import (
+    cockpit_chat,
+    cockpit_status,
+    create_server,
+)
+from scripts.voice_pipeline import voice_pipeline_plan
+
+
+def test_cockpit_status_is_loopback_and_offline():
+    status = cockpit_status()
+
+    assert status["gateway"] == "127.0.0.1:18789"
+    assert status["network"] is False
+    assert status["state"] == "idle"
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["lösche die Datei", "delete the file", "rm -rf /tmp/example", "deploy public_port"],
+)
+def test_cockpit_chat_requires_confirmation_for_sensitive_requests(message):
+    result = cockpit_chat(message)
+
+    assert result["status"] == "needs_confirmation"
+    assert result["state"] == "alert"
+
+
+def test_cockpit_chat_rejects_empty_and_answers_normal_message():
+    assert cockpit_chat("  ")["status"] == "invalid"
+    result = cockpit_chat("Zeige den Status")
+    assert result["status"] == "ok"
+    assert "nicht ausgeführt" in result["reply"]
+
+
+def test_cockpit_server_rejects_non_loopback_bind():
+    with pytest.raises(ValueError, match="127.0.0.1"):
+        create_server(host="0.0.0.0", port=18790)
+
+
+def test_cockpit_http_status_and_chat_smoke():
+    server = create_server(host="127.0.0.1", port=18791)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:18791/api/status", timeout=2) as response:
+            assert response.status == 200
+            assert b'"network": false' in response.read()
+
+        request = urllib.request.Request(
+            "http://127.0.0.1:18791/api/chat",
+            data=b'{"message":"Status anzeigen"}',
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=2) as response:
+            assert response.status == 200
+            assert b'"status": "ok"' in response.read()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_voice_pipeline_is_a_host_only_dry_run():
+    plan = voice_pipeline_plan(providers=["free-model"])
+
+    assert plan["status"] == "dry_run"
+    assert plan["stages"] == [
+        "wake_word",
+        "whisper_stt",
+        "litellm_llm",
+        "piper_tts",
+    ]
+    assert plan["host_only"] is True
+    assert plan["network_actions"] == 0
+    assert plan["audio_actions"] == 0

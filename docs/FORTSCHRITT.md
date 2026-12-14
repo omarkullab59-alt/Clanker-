@@ -99,6 +99,16 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - Nichts Privates oder Uni-Spezifisches wurde aufgenommen; alle Daten stammen aus `skills/studypilot/examples/`.
 - WEITER HIER: Änderungen als PR auf den Feature-Branch öffnen und Phase 3 erst nach grünem CI als abgeschlossen melden.
 
+## Phase 6 – Interface – 2026-12-14
+- 20:01 – Branch direkt von `origin/main` vorbereitet; Cockpit-Prototyp bleibt anwendungsneutral und ohne private Daten.
+- 20:01 – Lokaler Loopback-Server für `/api/status` und `/api/chat` ergänzt; HTTP-Antworten bleiben offline und
+  sicherheitskritische Chat-Anfragen erhalten ein Freigabe-Gate.
+- 20:01 – Sprach-Pipeline als ausführbarer Trockenlauf für openWakeWord → Whisper → LiteLLM → Piper/sherpa-onnx
+  dokumentiert; kein Mikrofon, Lautsprecher, Anbieter-Netz oder Dienststart wird ausgeführt.
+- 20:05 – Neun Interface-Unit-/HTTP-Tests erfolgreich; Cockpit ruft Status und Chat lokal vom Loopback-Dienst ab.
+- Optional-Komponenten und deren Lizenz-/Prüfhinweise in `ATTRIBUTION.md` ergänzt.
+- WEITER HIER: Unit- und HTTP-Smoke-Tests ausführen, Änderungen als PR gegen `main` öffnen und Live-Mikrofon-/Hosttests offen lassen.
+
 ## Phase 4 – n8n-Automatisierung – 2026-12-14
 - 19:21 – Branch direkt von `origin/main` erstellt; Phase-3-Stand und parallele Historie nicht überschrieben.
 - 19:21 – Generischen n8n-Smoketest erweitert: Manual Trigger → Ergebnis setzen → Zeitstempel und Log erzeugen.
