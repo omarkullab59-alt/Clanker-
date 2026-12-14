@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline-Prüfungen für scripts/preflight.sh."""
 
+import errno
 import re
 import socket
 import sys
@@ -46,10 +47,15 @@ def port_is_free(port: int) -> bool:
                     listener.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
                 listener.bind(address)
                 sockets.append(listener)
-            except OSError:
+            except OSError as exc:
                 if "listener" in locals():
                     listener.close()
-                return False
+                # Nur ein echtes "Adresse bereits belegt" bedeutet: Port nicht frei.
+                if exc.errno == errno.EADDRINUSE:
+                    return False
+                # Andere Fehler (z. B. keine IPv6-Unterstützung) betreffen nur diese
+                # Protokollfamilie – der Port kann auf der anderen trotzdem frei sein.
+                continue
         return True
     except OSError:
         return False
