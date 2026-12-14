@@ -95,6 +95,9 @@
   .inbar button{background:var(--accent);color:#04121a;border:none;border-radius:8px;padding:0 16px;font-weight:600;
     font-family:var(--mono);letter-spacing:1px;cursor:pointer;font-size:13px;transition:background .6s}
   .inbar button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .inbar .mic{background:transparent;color:var(--accent);border:1px solid var(--accent);padding:0 12px;font-size:16px;cursor:pointer;border-radius:8px;transition:background .3s,color .3s,box-shadow .3s}
+  .inbar .mic.live{background:var(--cyan);color:#04121a;box-shadow:0 0 10px var(--cyan)}
+  .inbar .mic.off{opacity:.4;cursor:not-allowed;border-color:var(--line);color:var(--muted)}
 
   /* ---- log ---- */
   .log{font-family:var(--mono);font-size:12px;line-height:1.7;max-height:200px;overflow-y:auto}
@@ -213,6 +216,7 @@
           <div class="msg c"><span class="who">CLANKER</span>Systeme hochgefahren. Motor über LiteLLM verbunden (Gemini). Wie kann ich helfen?</div>
         </div>
         <form class="inbar" id="chatform">
+          <button type="button" id="micbtn" class="mic" title="Spracheingabe" aria-label="Spracheingabe">🎤</button>
           <input id="chatin" autocomplete="off" placeholder="Nachricht an Clanker…" aria-label="Nachricht an Clanker">
           <button type="submit">SENDEN</button>
         </form>
@@ -289,6 +293,7 @@
     var w=document.createElement("span"); w.className="who"; w.textContent=who==="u"?"DU":"CLANKER";
     m.appendChild(w); m.appendChild(document.createTextNode(text));
     msgs.appendChild(m); msgs.scrollTop=msgs.scrollHeight;
+    if(who==="c" && typeof speak==="function"){ speak(text); }
   }
   var replies=[
     "Verstanden. Ich leite das an den passenden Skill weiter und melde das Ergebnis.",
@@ -324,13 +329,51 @@
       });
     }, reduce?10:1800);
   }
-  document.getElementById("chatform").addEventListener("submit", function(e){
-    e.preventDefault();
-    var inp=document.getElementById("chatin"); var v=inp.value.trim(); if(!v) return;
-    addMsg(v,"u"); inp.value="";
+  function sendMessage(v){
+    v=(v||"").trim(); if(!v) return;
+    addMsg(v,"u");
     if(/lösch|delete|rm |entfern/i.test(v)){ demoConfirm(v); }
     else { respond(v); }
+  }
+  document.getElementById("chatform").addEventListener("submit", function(e){
+    e.preventDefault();
+    var inp=document.getElementById("chatin"); var v=inp.value; inp.value="";
+    sendMessage(v);
   });
+
+  // ---- Sprache: Browser-eigene Sprachein-/ausgabe (kein fremder Code, keine fremde Marke) ----
+  var voiceEnabled=false;
+  function speak(text){
+    if(!voiceEnabled || !("speechSynthesis" in window)) return;
+    try{
+      window.speechSynthesis.cancel();
+      var u=new SpeechSynthesisUtterance(text);
+      u.lang="de-DE"; u.rate=1.05;
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  (function setupMic(){
+    var micBtn=document.getElementById("micbtn");
+    if(!micBtn) return;
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){
+      micBtn.disabled=true; micBtn.classList.add("off");
+      micBtn.title="Spracheingabe von diesem Browser nicht unterstützt (Antworten werden trotzdem vorgelesen)";
+      micBtn.addEventListener("click",function(){ voiceEnabled=true; logLine("Vorlesen aktiviert"); });
+      return;
+    }
+    var rec=new SR(); rec.lang="de-DE"; rec.interimResults=false; rec.maxAlternatives=1;
+    var listening=false;
+    rec.onstart=function(){ listening=true; voiceEnabled=true; micBtn.classList.add("live"); setState("listen"); logLine("Höre zu…"); };
+    rec.onresult=function(ev){ var t=ev.results[0][0].transcript; sendMessage(t); };
+    rec.onerror=function(ev){ logLine("Spracheingabe: "+((ev&&ev.error)||"Fehler")); };
+    rec.onend=function(){ listening=false; micBtn.classList.remove("live"); };
+    micBtn.addEventListener("click",function(){
+      voiceEnabled=true;
+      if(listening){ try{rec.stop();}catch(e){} return; }
+      try{ rec.start(); }catch(e){ logLine("Mikro konnte nicht starten"); }
+    });
+  })();
 
   // ---- bestätigungs-demo (roter zustand) ----
   function demoConfirm(what){
