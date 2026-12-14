@@ -43,7 +43,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first().json;\nreturn [{ json: { ...input, checkedAt: new Date().toISOString() } }];"
+        "jsCode": "const input = $input.first().json;\nconst checkedAt = new Date().toISOString();\nreturn [{ json: { ...input, checkedAt, log: 'Clanker n8n smoke test completed' } }];"
       },
       "id": "add-smoke-timestamp",
       "name": "Add Timestamp",

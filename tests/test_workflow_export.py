@@ -23,6 +23,22 @@ def test_smoke_workflow_has_manual_trigger_and_timestamp():
     assert "Add Timestamp" in node_names
 
 
+def test_smoke_workflow_is_offline_and_connected():
+    workflow = json.loads(WORKFLOW.read_text(encoding="utf-8"))
+    node_types = {node["type"] for node in workflow["nodes"]}
+    node_parameters = "\n".join(
+        json.dumps(node.get("parameters", {}))
+        for node in workflow["nodes"]
+    )
+
+    assert "n8n-nodes-base.httpRequest" not in node_types
+    assert "credentials" not in workflow
+    assert "https://" not in node_parameters
+    assert "http://" not in node_parameters
+    assert workflow["connections"]["Manual Trigger"]["main"][0][0]["node"] == "Set Result"
+    assert workflow["connections"]["Set Result"]["main"][0][0]["node"] == "Add Timestamp"
+
+
 def test_weekly_template_is_inactive_manual_workflow():
     workflow = json.loads(WEEKLY_TEMPLATE.read_text(encoding="utf-8"))
     node_types = {node["type"] for node in workflow["nodes"]}

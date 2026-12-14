@@ -88,6 +88,14 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - Nichts Privates oder Uni-Spezifisches wurde aufgenommen; alle Daten stammen aus `skills/studypilot/examples/`.
 - WEITER HIER: Änderungen als PR auf den Feature-Branch öffnen und Phase 3 erst nach grünem CI als abgeschlossen melden.
 
+## Phase 4 – n8n-Automatisierung – 2026-12-14
+- 19:21 – Branch direkt von `origin/main` erstellt; Phase-3-Stand und parallele Historie nicht überschrieben.
+- 19:21 – Generischen n8n-Smoketest erweitert: Manual Trigger → Ergebnis setzen → Zeitstempel und Log erzeugen.
+- 19:21 – Import- und Ausführungsschritte in `workflows/README.md` dokumentiert; keine Credentials, keine externen
+  Anbieter und keine Netzwerkaufrufe vorgesehen.
+- Unit-Test ergänzt, dass der Smoke-Workflow offline bleibt und in der korrekten Reihenfolge verbunden ist.
+- WEITER HIER: Workflow- und bestehende Tests ausführen, als PR gegen `main` öffnen und erst nach Prüfung abschließen.
+
 ## Phase 5 – Claude-CEO-/Connector – 2026-12-14
 - 19:29 – Branch direkt von `origin/main` vorbereitet; ausschließlich neutrale Connector-/Review-Struktur vorgesehen.
 - 19:29 – Offline-Blueprint für Rollen, Modul-Lauf und Bestätigungs-Gate ergänzt.
