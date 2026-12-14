@@ -4,6 +4,7 @@ import urllib.request
 
 import pytest
 
+from scripts import cockpit_server
 from scripts.cockpit_server import (
     cockpit_chat,
     cockpit_status,
@@ -65,6 +66,42 @@ def test_cockpit_http_status_and_chat_smoke():
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_cockpit_chat_uses_litellm_when_enabled(monkeypatch):
+    monkeypatch.setattr(cockpit_server, "llm_enabled", lambda: True)
+    monkeypatch.setattr(
+        cockpit_server, "ask_litellm", lambda message, timeout=30.0: "ECHTE ANTWORT"
+    )
+    result = cockpit_server.cockpit_chat("Was ist Public Management?")
+    assert result["status"] == "ok"
+    assert result["reply"] == "ECHTE ANTWORT"
+    assert result["source"] == "litellm"
+
+
+def test_cockpit_chat_gate_blocks_before_llm_call(monkeypatch):
+    called = {"n": 0}
+
+    def must_not_run(message, timeout=30.0):
+        called["n"] += 1
+        return "darf nicht passieren"
+
+    monkeypatch.setattr(cockpit_server, "llm_enabled", lambda: True)
+    monkeypatch.setattr(cockpit_server, "ask_litellm", must_not_run)
+    result = cockpit_server.cockpit_chat("lösche alles")
+    assert result["status"] == "needs_confirmation"
+    assert called["n"] == 0
+
+
+def test_cockpit_chat_falls_back_when_motor_unreachable(monkeypatch):
+    def boom(message, timeout=30.0):
+        raise urllib.error.URLError("down")
+
+    monkeypatch.setattr(cockpit_server, "llm_enabled", lambda: True)
+    monkeypatch.setattr(cockpit_server, "ask_litellm", boom)
+    result = cockpit_server.cockpit_chat("Status?")
+    assert result["status"] == "ok"
+    assert result["source"] == "fallback"
 
 
 def test_voice_pipeline_is_a_host_only_dry_run():

@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -24,6 +27,36 @@ SENSITIVE_PATTERNS = (
     r"\bpublic(?:\s+|-)?port\b",
 )
 
+# Anschluss an den lokalen LiteLLM-Router (OpenAI-kompatibel). Key NUR aus der Umgebung,
+# nie im Code. Ist kein Key gesetzt, bleibt das Cockpit offline (lokale Stub-Antwort).
+LLM_BASE = os.environ.get("CLANKER_LLM_BASE", "http://127.0.0.1:4000/v1")
+LLM_KEY = os.environ.get("LITELLM_MASTER_KEY") or os.environ.get("CLANKER_LLM_KEY")
+LLM_MODEL = os.environ.get("CLANKER_MODEL", "gemini-free")
+
+
+def llm_enabled() -> bool:
+    """True, wenn ein LiteLLM-Key in der Umgebung steht (sonst reiner Offline-Betrieb)."""
+    return bool(LLM_KEY)
+
+
+def ask_litellm(message: str, timeout: float = 30.0) -> str:
+    """Leitet die Nachricht an den lokalen LiteLLM-Router weiter und gibt die Antwort zurück."""
+    body = json.dumps(
+        {"model": LLM_MODEL, "messages": [{"role": "user", "content": message}]}
+    ).encode("utf-8")
+    request = urllib.request.Request(
+        f"{LLM_BASE}/chat/completions",
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {LLM_KEY}",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    return str(payload["choices"][0]["message"]["content"]).strip()
+
 
 def cockpit_status() -> dict[str, Any]:
     return {
@@ -32,10 +65,10 @@ def cockpit_status() -> dict[str, Any]:
         "motor": "openclaw",
         "gateway": "127.0.0.1:18789",
         "provider": "litellm",
-        "model": "gemini-free",
+        "model": LLM_MODEL,
         "fallback": "groq-free",
         "tasks": {"running": 0, "queued": 0, "done": 0},
-        "network": False,
+        "network": llm_enabled(),
     }
 
 
@@ -56,10 +89,30 @@ def cockpit_chat(message: str) -> dict[str, Any]:
                 "Es wurde nichts ausgeführt; ausdrückliche Freigabe ist erforderlich."
             ),
         }
+    if llm_enabled():
+        try:
+            reply = ask_litellm(text)
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+            ValueError,
+            KeyError,
+            IndexError,
+            json.JSONDecodeError,
+        ):
+            return {
+                "status": "ok",
+                "state": "idle",
+                "reply": "Motor gerade nicht erreichbar – Anfrage vorbereitet, aber nicht ausgeführt.",
+                "source": "fallback",
+            }
+        return {"status": "ok", "state": "idle", "reply": reply, "source": "litellm"}
     return {
         "status": "ok",
         "state": "idle",
         "reply": "Lokale Cockpit-Antwort: Anfrage wurde vorbereitet, aber nicht ausgeführt.",
+        "source": "stub",
     }
 
 
