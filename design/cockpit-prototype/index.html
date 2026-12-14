@@ -217,6 +217,8 @@
         </div>
         <form class="inbar" id="chatform">
           <button type="button" id="micbtn" class="mic" title="Spracheingabe" aria-label="Spracheingabe">🎤</button>
+          <button type="button" id="uploadbtn" class="mic" title="PDF/Text hochladen" aria-label="Datei hochladen">📎</button>
+          <input type="file" id="fileinput" accept=".pdf,.txt,.md" hidden>
           <input id="chatin" autocomplete="off" placeholder="Nachricht an Clanker…" aria-label="Nachricht an Clanker">
           <button type="submit">SENDEN</button>
         </form>
@@ -372,6 +374,40 @@
       voiceEnabled=true;
       if(listening){ try{rec.stop();}catch(e){} return; }
       try{ rec.start(); }catch(e){ logLine("Mikro konnte nicht starten"); }
+    });
+  })();
+
+  // ---- Datei-Upload (PDF/Text) -> StudyPilot-Werkzeug ----
+  (function setupUpload(){
+    var btn=document.getElementById("uploadbtn");
+    var inp=document.getElementById("fileinput");
+    if(!btn||!inp) return;
+    btn.addEventListener("click", function(){ inp.click(); });
+    inp.addEventListener("change", function(){
+      var f=inp.files && inp.files[0]; if(!f){ return; }
+      addMsg("📄 "+f.name+" wird gelesen…", "u");
+      logLine("Lese Datei: "+f.name); setState("work");
+      var reader=new FileReader();
+      reader.onload=function(){
+        var b64=String(reader.result).split(",").pop();
+        fetch("/api/upload", {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({filename:f.name, content_base64:b64})
+        }).then(function(r){return r.json();}).then(function(d){
+          if(d.status==="ok"){
+            addMsg("Zusammenfassung von "+d.filename+" (Status: "+d.citation_status+"):\n"+d.summary, "c");
+            logLine("Dokument verarbeitet · "+(d.cards?d.cards.length:0)+" Karteikarten");
+          } else {
+            addMsg("Konnte die Datei nicht verarbeiten: "+(d.message||"Fehler"), "c");
+            logLine("Upload-Fehler: "+(d.message||"unbekannt"));
+          }
+          setState("idle");
+        }).catch(function(){
+          addMsg("Upload fehlgeschlagen (Dienst nicht erreichbar).", "c");
+          setState("idle");
+        }).finally(function(){ inp.value=""; });
+      };
+      reader.readAsDataURL(f);
     });
   })();
 

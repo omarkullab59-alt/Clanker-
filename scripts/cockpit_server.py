@@ -3,15 +3,29 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import re
+import sys
+import tempfile
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
+
+LLM_ERRORS = (
+    urllib.error.URLError,
+    TimeoutError,
+    OSError,
+    ValueError,
+    KeyError,
+    IndexError,
+    json.JSONDecodeError,
+)
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB Rohdatei
 
 ROOT = Path(__file__).resolve().parents[1]
 COCKPIT_FILE = ROOT / "design" / "cockpit-prototype" / "index.html"
@@ -92,15 +106,7 @@ def cockpit_chat(message: str) -> dict[str, Any]:
     if llm_enabled():
         try:
             reply = ask_litellm(text)
-        except (
-            urllib.error.URLError,
-            TimeoutError,
-            OSError,
-            ValueError,
-            KeyError,
-            IndexError,
-            json.JSONDecodeError,
-        ):
+        except LLM_ERRORS:
             return {
                 "status": "ok",
                 "state": "idle",
@@ -113,6 +119,76 @@ def cockpit_chat(message: str) -> dict[str, Any]:
         "state": "idle",
         "reply": "Lokale Cockpit-Antwort: Anfrage wurde vorbereitet, aber nicht ausgeführt.",
         "source": "stub",
+    }
+
+
+def _studypilot():
+    """Lädt die StudyPilot-Bausteine (Guard, Dokument, Karteikarten) aus dem Repo."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from skills.studypilot.scripts import document, flashcards, studypilot_guard
+    return document, flashcards, studypilot_guard
+
+
+def summarize_document(text: str) -> str:
+    """Fasst Dokumenttext über den freien Motor zusammen und schlägt Karteikarten vor."""
+    prompt = (
+        "Fasse den folgenden Studientext auf Deutsch in 3–5 Sätzen zusammen. "
+        "Erstelle danach genau 5 Karteikarten, strikt im Format 'Begriff: Erklärung', "
+        "eine pro Zeile, ohne weitere Erklärungen.\n\nTEXT:\n" + text
+    )
+    if not llm_enabled():
+        return "Offline: keine KI-Zusammenfassung (kein Modell verbunden)."
+    try:
+        return ask_litellm(prompt, timeout=60.0)
+    except LLM_ERRORS:
+        return "Zusammenfassung nicht möglich – Motor gerade nicht erreichbar."
+
+
+def process_document(filename: str, data: bytes, max_chars: int = 12000) -> dict[str, Any]:
+    """Prüft, extrahiert und fasst ein hochgeladenes Dokument zusammen (StudyPilot-Tool)."""
+    document, flashcards, guard = _studypilot()
+    safe_name = Path(filename).name or "upload"
+
+    patterns_file = ROOT / "skills" / "studypilot" / "config" / "protected_patterns.example.txt"
+    local = ROOT / "skills" / "studypilot" / "config" / "protected_patterns.local.txt"
+    patterns = guard.load_patterns(local if local.is_file() else patterns_file)
+    if guard.is_protected(safe_name, patterns):
+        return {"status": "blocked", "filename": safe_name,
+                "message": "Datei durch StudyPilot-Schutzfilter blockiert."}
+
+    suffix = Path(safe_name).suffix.casefold() or ".bin"
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+            tmp.write(data)
+            tmp_path = Path(tmp.name)
+        text = document.extract_text(tmp_path)
+    finally:
+        if tmp_path is not None:
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+
+    if text.startswith(("backend <", "datei nicht", "pdf konnte")):
+        return {"status": "error", "filename": safe_name, "message": text}
+    text = text.strip()
+    if not text:
+        return {"status": "error", "filename": safe_name,
+                "message": "Kein Text im Dokument gefunden (evtl. ein gescanntes PDF ohne Textebene)."}
+
+    citation_status = "zitat_vorhanden" if guard.has_citation(text) else "unbestätigt"
+    summary = summarize_document(text[:max_chars])
+    cards = flashcards.text_to_cards(summary)
+    return {
+        "status": "ok",
+        "filename": safe_name,
+        "chars": len(text),
+        "citation_status": citation_status,
+        "summary": summary,
+        "cards": cards,
+        "cards_tsv": flashcards.cards_to_tsv(cards),
     }
 
 
@@ -145,23 +221,46 @@ class CockpitHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_POST(self) -> None:
-        path = urlparse(self.path).path
-        if path != "/api/chat":
-            self.send_json(404, {"status": "not_found"})
-            return
+    def _read_json(self) -> dict | None:
         try:
             length = int(self.headers.get("Content-Length", "0"))
+            if length > MAX_UPLOAD_BYTES + 2_000_000:
+                return None
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
         except (ValueError, json.JSONDecodeError):
-            self.send_json(400, {"status": "invalid", "reply": "Ungültiges JSON."})
+            return None
+        return payload if isinstance(payload, dict) else None
+
+    def do_POST(self) -> None:
+        path = urlparse(self.path).path
+        if path == "/api/chat":
+            payload = self._read_json()
+            message = payload.get("message") if payload else None
+            if not isinstance(message, str):
+                self.send_json(400, {"status": "invalid", "reply": "message muss ein String sein."})
+                return
+            result = cockpit_chat(message)
+            self.send_json(200 if result["status"] != "invalid" else 400, result)
             return
-        message = payload.get("message") if isinstance(payload, dict) else None
-        if not isinstance(message, str):
-            self.send_json(400, {"status": "invalid", "reply": "message muss ein String sein."})
+        if path == "/api/upload":
+            payload = self._read_json()
+            name = payload.get("filename") if payload else None
+            b64 = payload.get("content_base64") if payload else None
+            if not isinstance(name, str) or not isinstance(b64, str):
+                self.send_json(400, {"status": "invalid", "message": "filename und content_base64 nötig."})
+                return
+            try:
+                data = base64.b64decode(b64, validate=True)
+            except (ValueError, TypeError):
+                self.send_json(400, {"status": "invalid", "message": "content_base64 ist kein gültiges Base64."})
+                return
+            if len(data) > MAX_UPLOAD_BYTES:
+                self.send_json(400, {"status": "error", "message": "Datei zu groß (max. 20 MB)."})
+                return
+            result = process_document(name, data)
+            self.send_json(200 if result["status"] == "ok" else 400, result)
             return
-        result = cockpit_chat(message)
-        self.send_json(200 if result["status"] != "invalid" else 400, result)
+        self.send_json(404, {"status": "not_found"})
 
     def log_message(self, format: str, *args: object) -> None:
         return

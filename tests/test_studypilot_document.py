@@ -13,9 +13,15 @@ def test_extract_text_reads_markdown_and_text_as_utf8(tmp_path):
 
 
 def test_unknown_format_returns_docling_hint_without_opening_file(tmp_path):
-    result = extract_text(tmp_path / "not-present.pdf")
+    result = extract_text(tmp_path / "not-present.docx")
 
     assert result == "backend <docling> nicht installiert"
+
+
+def test_missing_pdf_returns_file_hint(tmp_path):
+    missing = tmp_path / "missing.pdf"
+
+    assert extract_text(missing) == f"datei nicht gefunden: {missing}"
 
 
 def test_image_format_returns_tesseract_hint(tmp_path):

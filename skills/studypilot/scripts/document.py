@@ -8,23 +8,36 @@ TEXT_SUFFIXES = {".md", ".txt"}
 IMAGE_SUFFIXES = {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff"}
 
 
+def _extract_pdf(source: Path) -> str:
+    """Extrahiert PDF-Text mit pypdf, falls installiert; sonst klare Meldung."""
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        return "backend <pypdf> nicht installiert"
+    try:
+        reader = PdfReader(str(source))
+        parts = [(page.extract_text() or "") for page in reader.pages]
+    except Exception:  # noqa: BLE001 - pypdf wirft diverse Fehlertypen; bewusst degradieren
+        return "pdf konnte nicht gelesen werden"
+    return "\n".join(parts).strip()
+
+
 def extract_text(path: str | Path, backend: str = "stub") -> str:
-    """Liest Markdown/Textdateien oder meldet das fehlende Format-Backend."""
+    """Liest Markdown/Text/PDF oder meldet das fehlende Format-Backend."""
     source = Path(path)
     if backend != "stub":
         return f"backend <{backend}> nicht installiert"
-    if source.suffix.casefold() not in TEXT_SUFFIXES:
-        missing_backend = (
-            "tesseract"
-            if source.suffix.casefold() in IMAGE_SUFFIXES
-            else "docling"
-        )
+    suffix = source.suffix.casefold()
+    if suffix == ".pdf":
+        if not source.is_file():
+            return f"datei nicht gefunden: {source}"
+        return _extract_pdf(source)
+    if suffix not in TEXT_SUFFIXES:
+        missing_backend = "tesseract" if suffix in IMAGE_SUFFIXES else "docling"
         return f"backend <{missing_backend}> nicht installiert"
     if not source.is_file():
         return f"datei nicht gefunden: {source}"
-    if source.suffix.casefold() in TEXT_SUFFIXES:
-        return source.read_text(encoding="utf-8")
-    return f"datei nicht gefunden: {source}"
+    return source.read_text(encoding="utf-8")
 
 
 def main() -> int:

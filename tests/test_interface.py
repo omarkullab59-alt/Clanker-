@@ -117,3 +117,24 @@ def test_voice_pipeline_is_a_host_only_dry_run():
     assert plan["host_only"] is True
     assert plan["network_actions"] == 0
     assert plan["audio_actions"] == 0
+
+
+def test_process_document_summarizes_text(monkeypatch):
+    monkeypatch.setattr(
+        cockpit_server,
+        "summarize_document",
+        lambda text: "Zusammenfassung.\nDemokratie: Herrschaft des Volkes\nGewaltenteilung: Trennung der Staatsgewalten",
+    )
+    data = b"Public Management ist ein Fach. (Hood 1991)"
+    result = cockpit_server.process_document("vorlesung.txt", data)
+    assert result["status"] == "ok"
+    assert result["filename"] == "vorlesung.txt"
+    assert result["citation_status"] in ("zitat_vorhanden", "unbestätigt")
+    assert len(result["cards"]) == 2
+    assert "Demokratie" in result["cards_tsv"]
+
+
+def test_process_document_reports_unsupported_without_crash():
+    result = cockpit_server.process_document("scan.png", b"\x89PNG")
+    assert result["status"] == "error"
+    assert "backend" in result["message"]
