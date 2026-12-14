@@ -47,6 +47,7 @@ clanker/
 ├─ skills/       # eigene OpenClaw-Skills (je Modul ein Ordner)
 ├─ workflows/    # n8n-Workflows als .json
 ├─ config/       # Konfig-Vorlagen (LiteLLM, OpenClaw)
+├─ external/     # Andock-Stellen für eigene Forks (OpenJarvis, Ultron) als Submodule
 └─ .github/      # CI (testet automatisch bei jedem Push)
 ```
 
