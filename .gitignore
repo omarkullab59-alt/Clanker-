@@ -3,6 +3,9 @@
 *.key
 *.pem
 config/*.local.*
+# Private Schutzmuster / lokale Konfig überall im Baum – nie committen
+**/*.local.*
+**/protected_patterns.local.txt
 
 # Node / Python
 node_modules/

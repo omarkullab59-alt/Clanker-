@@ -1,0 +1,12 @@
+# Beispiel-Muster für geschützte Dateien (ein Muster pro Zeile, Regex, '#' = Kommentar).
+# Dateien, deren Name auf eines dieser Muster passt, werden NIE an eine KI gegeben.
+#
+# WICHTIG: Dies ist nur ein Beispiel. Trage ECHTE/PRIVATE Muster NICHT hier ein,
+# sondern in eine lokale, nicht committete Datei (z. B. config/protected_patterns.local.txt),
+# damit nichts Privates im öffentlichen Repo landet.
+
+confidential
+vertraulich
+do[\s_-]?not[\s_-]?share
+nicht[\s_-]?teilen
+internal[\s_-]?only
