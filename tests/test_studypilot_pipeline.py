@@ -1,0 +1,48 @@
+import importlib.util
+from pathlib import Path
+
+
+ROOT = Path(__file__).parents[1]
+PIPELINE = ROOT / "skills/studypilot/scripts/pipeline.py"
+SPEC = importlib.util.spec_from_file_location("studypilot_pipeline", PIPELINE)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+def test_blocks_protected_file_before_reading(tmp_path):
+    protected_file = tmp_path / "confidential_notes.md"
+    patterns = tmp_path / "patterns.txt"
+    patterns.write_text("confidential\n", encoding="utf-8")
+
+    result = MODULE.run_pipeline(protected_file, patterns)
+
+    assert result["status"] == "blocked"
+    assert "blockiert" in result["message"]
+    assert result["cards_tsv"] == ""
+
+
+def test_normal_markdown_produces_cards_and_marks_uncited_summary(tmp_path):
+    source = tmp_path / "notes.md"
+    source.write_text("Verwaltung: Öffentliche Aufgaben [Beispielquelle]\n", encoding="utf-8")
+    patterns = tmp_path / "patterns.txt"
+    patterns.write_text("# nur Kommentare\n", encoding="utf-8")
+
+    result = MODULE.run_pipeline(source, patterns)
+
+    assert result["status"] == "ok"
+    assert result["citation_status"] == "belegt"
+    assert result["cards"] == [("Was bedeutet Verwaltung?", "Öffentliche Aufgaben [Beispielquelle]")]
+    assert result["cards_tsv"] == (
+        "Was bedeutet Verwaltung?\tÖffentliche Aufgaben [Beispielquelle]"
+    )
+
+
+def test_uncited_result_is_explicitly_unconfirmed(tmp_path):
+    source = tmp_path / "notes.txt"
+    source.write_text("Konzept: Eine neutrale Beispieldarstellung.\n", encoding="utf-8")
+    patterns = tmp_path / "patterns.txt"
+    patterns.write_text("", encoding="utf-8")
+
+    result = MODULE.run_pipeline(source, patterns)
+
+    assert result["citation_status"] == "unbestätigt"
