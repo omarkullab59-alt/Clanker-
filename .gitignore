@@ -18,6 +18,11 @@ venv/
 .n8n/
 data/
 
+# Gedächtnis ist lokal/privat; nur explizite Demo-Beispiele sind versioniert.
+memory/**
+!memory/example/
+!memory/example/**
+
 # Betriebssystem / Editor
 .DS_Store
 Thumbs.db
