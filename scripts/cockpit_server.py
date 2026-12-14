@@ -14,7 +14,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 LLM_ERRORS = (
     urllib.error.URLError,
@@ -83,6 +83,7 @@ def cockpit_status() -> dict[str, Any]:
         "fallback": "groq-free",
         "tasks": {"running": 0, "queued": 0, "done": 0},
         "network": llm_enabled(),
+        "web": web_enabled(),
     }
 
 
@@ -143,6 +144,64 @@ def summarize_document(text: str) -> str:
         return ask_litellm(prompt, timeout=60.0)
     except LLM_ERRORS:
         return "Zusammenfassung nicht möglich – Motor gerade nicht erreichbar."
+
+
+# --- Internet-Suche über die offizielle Brave-Search-API (kostenlos, kein Scraping) ---
+BRAVE_ENDPOINT = os.environ.get("BRAVE_ENDPOINT", "https://api.search.brave.com/res/v1/web/search")
+BRAVE_KEY = os.environ.get("BRAVE_API_KEY")
+
+
+def web_enabled() -> bool:
+    """True, wenn ein Brave-API-Key in der Umgebung steht."""
+    return bool(BRAVE_KEY)
+
+
+def web_search(query: str, count: int = 5, timeout: float = 15.0) -> list[dict[str, str]]:
+    """Fragt die offizielle Brave-Search-API ab und gibt die Treffer zurück (nur Lesen)."""
+    url = BRAVE_ENDPOINT + "?" + urlencode({"q": query, "count": count})
+    request = urllib.request.Request(
+        url, headers={"Accept": "application/json", "X-Subscription-Token": BRAVE_KEY or ""}
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    results = []
+    for item in (payload.get("web", {}).get("results", []) or [])[:count]:
+        results.append({
+            "title": str(item.get("title", "")),
+            "url": str(item.get("url", "")),
+            "description": str(item.get("description", "")),
+        })
+    return results
+
+
+def web_answer(query: str) -> dict[str, Any]:
+    """Sucht im Web und lässt den freien Motor eine Antwort mit Quellen formulieren."""
+    if not web_enabled():
+        return {"status": "error", "state": "idle", "sources": [],
+                "reply": "Web-Suche ist noch nicht eingerichtet (BRAVE_API_KEY fehlt in der .env)."}
+    try:
+        results = web_search(query)
+    except LLM_ERRORS:
+        return {"status": "error", "state": "idle", "sources": [],
+                "reply": "Web-Suche gerade nicht erreichbar."}
+    if not results:
+        return {"status": "ok", "state": "idle", "reply": "Keine Treffer gefunden.", "sources": []}
+    context = "\n".join(
+        f"[{i + 1}] {r['title']}\n{r['url']}\n{r['description']}" for i, r in enumerate(results)
+    )
+    sources = [{"title": r["title"], "url": r["url"]} for r in results]
+    if not llm_enabled():
+        return {"status": "ok", "state": "idle", "reply": context, "sources": sources}
+    prompt = (
+        "Beantworte die Frage knapp auf Deutsch, ausschließlich anhand der Suchergebnisse, "
+        "mit Quellenverweisen wie [1], [2]. Reichen die Ergebnisse nicht, sag das.\n\n"
+        "FRAGE: " + query + "\n\nSUCHERGEBNISSE:\n" + context
+    )
+    try:
+        reply = ask_litellm(prompt, timeout=60.0)
+    except LLM_ERRORS:
+        reply = context
+    return {"status": "ok", "state": "idle", "reply": reply, "sources": sources}
 
 
 CARDS_FILE = ROOT / "data" / "cards.json"
@@ -303,6 +362,14 @@ class CockpitHandler(BaseHTTPRequestHandler):
                 return
             result = process_document(name, data)
             self.send_json(200 if result["status"] == "ok" else 400, result)
+            return
+        if path == "/api/web":
+            payload = self._read_json()
+            query = payload.get("query") if payload else None
+            if not isinstance(query, str) or not query.strip():
+                self.send_json(400, {"status": "invalid", "reply": "query nötig.", "sources": []})
+                return
+            self.send_json(200, web_answer(query.strip()))
             return
         self.send_json(404, {"status": "not_found"})
 

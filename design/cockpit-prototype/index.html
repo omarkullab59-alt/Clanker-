@@ -211,6 +211,7 @@
         <form class="inbar" id="chatform">
           <button type="button" id="micbtn" class="mic" title="Spracheingabe" aria-label="Spracheingabe">🎤</button>
           <button type="button" id="uploadbtn" class="mic" title="PDF/Text hochladen" aria-label="Datei hochladen">📎</button>
+          <button type="button" id="webbtn" class="mic" title="Im Internet suchen" aria-label="Im Internet suchen">🌐</button>
           <input type="file" id="fileinput" accept=".pdf,.txt,.md" hidden>
           <input id="chatin" autocomplete="off" placeholder="Nachricht an Clanker…" aria-label="Nachricht an Clanker">
           <button type="submit" class="send">SENDEN</button>
@@ -525,6 +526,27 @@
         }).finally(function(){ inp.value=""; });
       };
       reader.readAsDataURL(f);
+    });
+  })();
+
+  // ---- Internet-Suche (Brave) ----
+  (function setupWeb(){
+    var btn=document.getElementById("webbtn"), inp=document.getElementById("chatin");
+    if(!btn||!inp){ return; }
+    btn.addEventListener("click", function(){
+      var q=(inp.value||"").trim(); if(!q){ return; } inp.value="";
+      addMsg("🌐 Suche: "+q, "u"); logLine("Web-Suche: "+q); setState("work");
+      fetch("/api/web", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({query:q}) })
+        .then(function(r){return r.json();}).then(function(d){
+          var text=d.reply||"Keine Antwort.";
+          if(d.sources && d.sources.length){
+            text+="\n\nQuellen:";
+            d.sources.forEach(function(s,i){ text+="\n["+(i+1)+"] "+(s.title||s.url)+" — "+s.url; });
+          }
+          addMsg(text, "c");
+          logLine(d.status==="ok"?"Web-Antwort erhalten":"Web-Suche: "+(d.reply||"Fehler"));
+          setState("idle");
+        }).catch(function(){ addMsg("Web-Suche fehlgeschlagen (Dienst nicht erreichbar).", "c"); setState("idle"); });
     });
   })();
 

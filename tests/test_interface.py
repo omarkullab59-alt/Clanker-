@@ -147,3 +147,24 @@ def test_card_store_roundtrip_and_tsv(tmp_path, monkeypatch):
     cards = cockpit_server.load_cards()
     assert len(cards) == 2
     assert "Demokratie\tHerrschaft des Volkes" in cockpit_server.cards_to_tsv(cards)
+
+
+def test_web_answer_without_key(monkeypatch):
+    monkeypatch.setattr(cockpit_server, "web_enabled", lambda: False)
+    result = cockpit_server.web_answer("wetter konstanz")
+    assert result["status"] == "error"
+    assert "BRAVE" in result["reply"]
+
+
+def test_web_answer_with_results(monkeypatch):
+    monkeypatch.setattr(cockpit_server, "web_enabled", lambda: True)
+    monkeypatch.setattr(
+        cockpit_server, "web_search",
+        lambda q, count=5: [{"title": "Konstanz", "url": "https://example.org", "description": "Infos"}],
+    )
+    monkeypatch.setattr(cockpit_server, "llm_enabled", lambda: True)
+    monkeypatch.setattr(cockpit_server, "ask_litellm", lambda p, timeout=60.0: "Kurze Antwort [1]")
+    result = cockpit_server.web_answer("was ist konstanz")
+    assert result["status"] == "ok"
+    assert result["reply"] == "Kurze Antwort [1]"
+    assert result["sources"][0]["url"] == "https://example.org"
