@@ -18,6 +18,18 @@
               "name": "result",
               "value": "Clanker n8n smoke test passed",
               "type": "string"
+            },
+            {
+              "id": "smoke-status",
+              "name": "status",
+              "value": "ok",
+              "type": "string"
+            },
+            {
+              "id": "smoke-version",
+              "name": "workflowVersion",
+              "value": "1.1",
+              "type": "string"
             }
           ]
         },
@@ -28,6 +40,16 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nreturn [{ json: { ...input, checkedAt: new Date().toISOString() } }];"
+      },
+      "id": "add-smoke-timestamp",
+      "name": "Add Timestamp",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
     }
   ],
   "pinData": {},
@@ -37,6 +59,17 @@
         [
           {
             "node": "Set Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Result": {
+      "main": [
+        [
+          {
+            "node": "Add Timestamp",
             "type": "main",
             "index": 0
           }

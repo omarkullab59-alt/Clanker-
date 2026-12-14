@@ -12,8 +12,12 @@ private Module** – solche mit eigenen Daten, vertraulichen Regeln oder nutzers
 
 ## Ein Modul anlegen
 1. Ordner `skills/<modulname>/` mit `SKILL.md` erstellen (Beschreibung, wann der Skill greift, Regeln).
-2. Optional Code unter `skills/<modulname>/scripts/` und Workflows unter `workflows/`.
+2. Optional reine, testbare Funktionen unter `skills/<modulname>/scripts/` und Workflows unter `workflows/`.
 3. OpenClaw lädt eine kompakte Liste der Skills und liest die Datei bei Bedarf.
+
+Das Beispiel-Modul `studypilot` enthält einen reinen Orientierungsmodus
+(`prioritize_sections`) und einen Dateifilter, der mehrere Musterdateien laden kann.
+Geschützte Muster bleiben lokal; die öffentliche Vorlage enthält nur generische Beispiele.
 
 ## Beispiel-Struktur
 ```

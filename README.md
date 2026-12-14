@@ -40,6 +40,9 @@ eigenes, privates Repo und werden lokal eingehängt – **nicht** in dieses öff
 3. OpenClaw separat aufsetzen (siehe `docs/PHASEN.md`, Phase 1). Für den ersten Test den lokalen Web-Chat auf 127.0.0.1 nutzen; Messenger werden erst später freigeschaltet.
 4. Fortschritt in `docs/FORTSCHRITT.md` pflegen.
 
+Für ein Ubuntu-System kann `scripts/install.sh` git, Docker + Compose, Node 24 und Tailscale installieren,
+ohne Dienste zu starten oder Secrets anzulegen. Das Skript benötigt `sudo`.
+
 ## Ordnerstruktur
 ```
 clanker/
