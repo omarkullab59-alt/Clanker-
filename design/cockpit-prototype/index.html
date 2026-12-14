@@ -50,7 +50,8 @@
   /* 3D-Kern */
   .core-panel{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
   .corewrap{position:relative;width:100%;height:240px}
-  .corewrap canvas{position:relative;z-index:1;width:100%;height:100%;display:block}
+  .corewrap canvas{position:relative;z-index:1;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  .corewrap canvas:active{cursor:grabbing}
   .corewrap::after{content:"";position:absolute;inset:22%;border-radius:50%;background:var(--accent);opacity:.12;filter:blur(34px);z-index:0;transition:background .6s}
   .state-icon{font-family:var(--mono);font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:3px 12px;letter-spacing:2px;transition:color .6s,border-color .6s}
   .state-label{font-family:var(--mono);letter-spacing:3px;text-transform:uppercase;font-size:13px;color:var(--accent);transition:color .6s}
@@ -296,13 +297,35 @@
   function resize(){ var w=canvas.clientWidth||300, h=canvas.clientHeight||240; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
   window.addEventListener("resize", resize); resize();
 
+  // Interaktion: ziehen zum Drehen (Maus/Finger), Berühren lässt das Netz aufleuchten, Trägheit nach dem Loslassen
+  var dragging=false, lastX=0, lastY=0, velX=0, velY=0, poke=0;
+  canvas.addEventListener("pointerdown", function(e){
+    dragging=true; lastX=e.clientX; lastY=e.clientY; poke=1; velX=0; velY=0;
+    try{ canvas.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  canvas.addEventListener("pointermove", function(e){
+    poke=Math.min(1, poke+0.2);
+    if(!dragging){ return; }
+    var dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
+    velY=dx*0.006; velX=dy*0.006;
+    group.rotation.y+=velY;
+    group.rotation.x=Math.max(-1.2, Math.min(1.2, group.rotation.x+velX));
+    e.preventDefault();
+  }, {passive:false});
+  function endDrag(){ dragging=false; }
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("pointerleave", endDrag);
+
   var tmp=new THREE.Vector3(), t=0;
   function step(dt){
     t+=dt;
     current.lerp(targetCol,0.05); applyColor(current);
     activity+=(actTarget-activity)*0.04;
-    var breath=1 + Math.sin(t*0.9)*0.05 + Math.sin(t*(2.2+activity*3.0))*0.06*activity;
-    var amp=0.06+activity*0.16;
+    poke*=0.92;
+    var act=Math.min(1.2, activity + poke*0.8);
+    var breath=1 + Math.sin(t*0.9)*0.05 + Math.sin(t*(2.2+act*3.0))*0.06*act;
+    var amp=0.06+act*0.18;
     for(var i=0;i<N;i++){
       tmp.copy(base[i]).multiplyScalar(breath);
       tmp.x+=Math.sin(t*speed[i]+phase[i])*amp;
@@ -317,11 +340,15 @@
     }
     nodeGeo.attributes.position.needsUpdate=true;
     lineGeo.attributes.position.needsUpdate=true;
-    nodeMat.size=0.075+activity*0.05;
-    nodeMat.opacity=0.8+activity*0.2;
-    lineMat.opacity=0.16+activity*0.26;
-    var cs=0.9+Math.sin(t*(2.0+activity*3.0))*0.12*(0.4+activity); core.scale.set(cs,cs,cs);
-    group.rotation.y+=0.0025+activity*0.003; group.rotation.x=Math.sin(t*0.25)*0.12;
+    nodeMat.size=0.075+act*0.06;
+    nodeMat.opacity=0.8+Math.min(0.2, act*0.2);
+    lineMat.opacity=0.16+Math.min(0.3, act*0.26);
+    var cs=0.9+Math.sin(t*(2.0+act*3.0))*0.12*(0.4+act); core.scale.set(cs,cs,cs);
+    if(!dragging){
+      group.rotation.y+=0.0025+activity*0.003+velY;
+      group.rotation.x=Math.max(-1.2, Math.min(1.2, group.rotation.x+velX));
+      velX*=0.94; velY*=0.94;
+    }
     renderer.render(scene,camera);
   }
   if(reduce){ step(0); }
