@@ -18,13 +18,14 @@
 - `docker compose up -d` (LiteLLM + n8n). OpenClaw auf LiteLLM zeigen lassen (`http://localhost:4000`).
 - Ziel: Anbieter wechselbar ohne Code-Änderung; Ollama optional zuschaltbar.
 
-**Phase 3 – Erstes Modul einhängen (StudyPilot)**
-- StudyPilot als OpenClaw-Skill in `skills/studypilot/` einhängen. Fachliche Funktionen/Regeln siehe `docs/MODULE.md`.
-- Ziel: eine Modul-Aufgabe läuft sauber über OpenClaw (inkl. der Modul-Regeln, z. B. Zitatprüfung).
+**Phase 3 – Erstes Modul einhängen**
+- Ein Modul als OpenClaw-Skill unter `skills/` einhängen. Private/persönliche Module liegen in einem eigenen,
+  privaten Repo und werden lokal eingehängt (siehe `docs/MODULE.md`), nicht in den öffentlichen Kern.
+- Ziel: eine Modul-Aufgabe läuft sauber über OpenClaw.
 
 **Phase 4 – Automatisierung (universell)**
-- n8n-Workflows für wiederkehrende Abläufe bauen. Modul-spezifische Workflows (z. B. StudyPilots ILIAS-Ablauf)
-  gehören zum jeweiligen Modul, nicht zum Kern.
+- n8n-Workflows für wiederkehrende Abläufe bauen. Modul-spezifische (besonders private) Workflows gehören zum
+  jeweiligen Modul in dessen eigenem Repo, nicht in den Kern.
 - Ziel: ein Workflow manuell ausgelöst, Ergebnis geprüft.
 
 **Phase 5 – Claude als CEO/Connector**

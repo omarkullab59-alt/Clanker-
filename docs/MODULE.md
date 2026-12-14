@@ -1,28 +1,23 @@
 # Module
 
-Der Clanker-Kern ist universell. Fachliches kommt als Modul dazu – jeweils als OpenClaw-Skill (Ordner unter `skills/`)
-mit optionalen n8n-Workflows (`workflows/`). Jedes Modul bringt seine eigenen Regeln und Werkzeuge mit.
+Der Clanker-Kern ist universell und anwendungsneutral. Fachliches kommt als **Modul** dazu – als OpenClaw-Skill
+(Ordner unter `skills/`) mit optionalen n8n-Workflows (`workflows/`). Jedes Modul bringt seine eigenen Werkzeuge und
+Regeln mit.
 
-## Modul 1: StudyPilot (KI-Lernassistent)
-Erstes Modul. Bereitet Studienliteratur auf und unterstützt die Prüfungsvorbereitung.
+## Grundsatz: Privates bleibt privat
+Dieses Repo (`main`) enthält **nur** den universellen Kern und ggf. generische Beispiel-Module. **Persönliche oder
+private Module** – solche mit eigenen Daten, vertraulichen Regeln oder nutzerspezifischem Inhalt – gehören in ein
+**separates, privates Repo** und werden lokal eingehängt (als Skill-Ordner oder privates Submodul). Sie werden hier
+**nicht** eingecheckt, damit andere den Kern sauber herunterladen können.
 
-**Funktionen**
-- Zusammenfassungen und Erklärungen zum Vorlesungsstoff.
-- **Orientierungsmodus:** Folien geben Struktur/Wichtigkeit vor, Aufgaben das vertiefte Wissen; Unwichtiges knapp.
-- Lernzettel (1 A4-Seite) und Karteikarten.
+## Ein Modul anlegen
+1. Ordner `skills/<modulname>/` mit `SKILL.md` erstellen (Beschreibung, wann der Skill greift, Regeln).
+2. Optional Code unter `skills/<modulname>/scripts/` und Workflows unter `workflows/`.
+3. OpenClaw lädt eine kompakte Liste der Skills und liest die Datei bei Bedarf.
 
-**Modul-Werkzeuge (nur in diesem Modul, nicht im Kern)**
-- **FSRS** – Wiederhol-Algorithmus für Karteikarten.
-- **AnkiConnect** – Karten nach Anki schreiben.
-- **ILIAS** – Studien-Dateien (nur offizieller Weg / eigener Login, kein unbeaufsichtigtes Scraping).
-- n8n-Workflow (geplant): ILIAS → neue Dateien → Lernzettel → Anki.
-
-**Modul-Regeln (zwingend, gelten nur hier)**
-- **Zitatprüfung Pflicht:** jede inhaltliche Aussage mit Beleg.
-- **ERM-Sperre:** ERM-Skript / „Introduction to Political Methodology“ (Prof. Shikano) nie in eine KI geben;
-  als Dateifilter umsetzen.
-- **Keine Quiz-/Bonus-Automatik:** nur vorbereiten (Themen, Selbsttest mit Erklärungen), das bewertete Quiz nie
-  selbst beantworten oder übermitteln.
-
-## Weitere Module (offen)
-Platzhalter – z. B. Verwaltung/GovTech, Recherche, Schreiben. Kommen als eigene Skills dazu, sobald der Kern steht.
+## Beispiel-Struktur
+```
+skills/<modulname>/
+├─ SKILL.md
+└─ scripts/
+```

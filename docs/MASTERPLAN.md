@@ -4,7 +4,7 @@ Vollständige Fassung liegt im Claude-Projekt „Omars Projekte" („Masterplan 
 
 ## Leitidee
 Clanker = **universelles** Dach/Koordinator über allen KIs und Werkzeugen. Der Kern ist anwendungsneutral; Fachliches
-steckt in **Modulen** (erstes Modul: StudyPilot).
+steckt in **Modulen**.
 Grundprinzip: **zusammensetzen statt alles neu bauen.** Eigener Aufwand fließt in die Module und ihre Stärken,
 nicht in den Unterbau.
 Erfolg = funktionierendes, vorführbares Projekt – nicht GitHub-Sterne.
@@ -16,12 +16,12 @@ OpenJarvis (Apache-2.0) = Rückfall. Ultron und OpenJarvis laufen **nicht** para
 
 ## Module
 Fachliches kommt als Modul dazu (OpenClaw-Skill + optionale n8n-Workflows). Siehe `docs/MODULE.md`.
-Erstes Modul: **StudyPilot** (inkl. Zitatprüfung, Anki/FSRS, ILIAS, ERM-Sperre, keine Quiz-Automatik).
+**Private/persönliche Module liegen in einem eigenen, privaten Repo** und werden lokal eingehängt – nicht hier im Kern.
 
 ## Harte Regeln (Kern)
 Keine KI-Kosten; lokale Modelle optional; nur offizielle/quelloffene Wege; Schlüssel nur in `.env`; Bestätigung bei
-Unumkehrbarem; Lizenzen beachten. Modul-spezifische Regeln stehen beim Modul.
+Unumkehrbarem; Lizenzen beachten. Modul-spezifische Regeln stehen beim jeweiligen Modul.
 
-## Rahmen
-Windows-PC (16 GB VRAM/RAM) → OpenClaw unter WSL2. Heim-WLAN ohne Router-Zugriff → Fernzugriff per Tailscale/
-Remote Desktop, keine Portfreigaben. Hosting für Dauerbetrieb noch offen.
+## Betrieb
+OpenClaw läuft lokal (Linux nativ, Windows via WSL2) oder in einem Codespace zum Testen. Gateway nur auf 127.0.0.1,
+nicht öffentlich exponieren; Fernzugriff ggf. per Tailscale. Dauer-Hosting noch offen.

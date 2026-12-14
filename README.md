@@ -21,8 +21,8 @@ OpenClaw ist der **eine** Motor. OpenJarvis (Apache-2.0) bleibt Rückfall. Ultro
 Der Kern ist anwendungsneutral – jedes Fachgebiet kommt als eigenes Modul dazu.
 
 ## Module (auf dem Kern)
-Module bringen das Fachliche mit. Das erste ist **StudyPilot**; weitere sind offen (z. B. Verwaltung/GovTech).
-Modul-Details stehen jeweils im Modul selbst, nicht im Kern. Siehe `docs/MODULE.md`.
+Fachliches kommt als Modul dazu (OpenClaw-Skill unter `skills/`). **Private oder persönliche Module** gehören in ein
+eigenes, privates Repo und werden lokal eingehängt – **nicht** in dieses öffentliche Repo. Siehe `docs/MODULE.md`.
 
 ## Harte Regeln (Kern, universell)
 - Keine KI-Kosten, keine kostenpflichtigen APIs/Fallbacks. Standard = kostenlose Cloud-KI.
