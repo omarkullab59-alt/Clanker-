@@ -15,8 +15,12 @@
 6. Telegram oder Discord erst nach Phase 2 und ausdrücklicher Freigabe einhängen.
 
 **Phase 2 – Neutraler Motor**
-- `docker compose up -d` (LiteLLM + n8n). OpenClaw auf LiteLLM zeigen lassen (`http://localhost:4000`).
-- Ziel: Anbieter wechselbar ohne Code-Änderung; Ollama optional zuschaltbar.
+- `docker compose up -d` (LiteLLM + n8n), beide nur an `127.0.0.1` gebunden. Schlüssel in `.env`.
+- OpenClaw auf `http://localhost:4000/v1` zeigen lassen; Primary-Modell `litellm/gemini-free`,
+  API-Key als Env-SecretRef `LITELLM_MASTER_KEY`.
+- LiteLLM-Fallbacks sind in `config/litellm.config.yaml` definiert. Modellnamen `groq-free` und
+  optional `openrouter-free` erlauben den Anbieterwechsel ohne Code-Änderung.
+- Ziel: echte Antwort über LiteLLM und getesteter Anbieterwechsel; Ollama optional zuschaltbar.
 
 **Phase 3 – Erstes Modul einhängen**
 - Ein Modul als OpenClaw-Skill unter `skills/` einhängen. Private/persönliche Module liegen in einem eigenen,

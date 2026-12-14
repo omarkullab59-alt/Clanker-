@@ -1,19 +1,51 @@
 {
-  "_hinweis": "Vorlage. Echte Konfig liegt unter ~/.openclaw/openclaw.json (nach 'openclaw onboard'). Keys NIE hier eintragen – via .env/Umgebung.",
   "gateway": {
-    "bind": "127.0.0.1",
-    "port": 18789,
-    "expose_public": false
+    "mode": "local",
+    "bind": "loopback",
+    "port": 18789
   },
-  "model": {
-    "provider": "openai_compatible",
-    "api_base": "http://localhost:4000",
-    "note": "zeigt auf LiteLLM; Modellname z. B. gemini-free"
+  "models": {
+    "providers": {
+      "litellm": {
+        "baseUrl": "http://localhost:4000/v1",
+        "api": "openai-completions",
+        "apiKey": {
+          "source": "env",
+          "provider": "default",
+          "id": "LITELLM_MASTER_KEY"
+        },
+        "models": [
+          {
+            "id": "gemini-free",
+            "name": "Gemini via LiteLLM",
+            "contextWindow": 128000,
+            "maxTokens": 32768,
+            "input": ["text"]
+          },
+          {
+            "id": "groq-free",
+            "name": "Groq via LiteLLM",
+            "contextWindow": 128000,
+            "maxTokens": 32768,
+            "input": ["text"]
+          },
+          {
+            "id": "openrouter-free",
+            "name": "OpenRouter via LiteLLM",
+            "contextWindow": 128000,
+            "maxTokens": 32768,
+            "input": ["text"]
+          }
+        ]
+      }
+    }
   },
-  "chat": {
-    "web": true,
-    "bind": "127.0.0.1",
-    "messengers": []
-  },
-  "skills_dir": "./skills"
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "litellm/gemini-free",
+        "fallbacks": ["litellm/groq-free"]
+      }
+    }
+  }
 }

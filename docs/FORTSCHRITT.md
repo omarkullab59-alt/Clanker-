@@ -14,6 +14,15 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - Phase 1 auf lokalen Web-Chat (127.0.0.1) festgelegt; kein Messenger/Token nötig. Messenger erst später + Freigabe.
 - Generischen n8n-Smoketest-Workflow als JSON exportiert.
 - Kern universell gehalten: alles Private/Uni-Spezifische aus `main` entfernt (gehört in ein separates, privates Repo).
-- Offen: Live-Antwort „Hallo" über OpenClaw Web-Chat mit einem freien Anbieter bestätigen.
 - Offen: Dauer-Hosting entscheiden (WSL2-PC oder kleiner Server).
-- WEITER HIER: Gateway-Prozess starten, „Hallo" im lokalen Web-Chat testen, danach Phase 2 (OpenClaw → LiteLLM).
+
+## Phase 2 – 2026-12-14
+- 13:12 – Aktuellen Remote-Stand als Basis verwendet; parallele Remote-Historie nicht überschrieben.
+- 13:12 – LiteLLM und n8n laufen lokal auf `127.0.0.1:4000` bzw. `127.0.0.1:5678`.
+- 13:12 – LiteLLM `/v1/models` liefert `gemini-free`, `groq-free` und `openrouter-free`; Gemini- und Groq-Variablen sind im LiteLLM-Container gesetzt.
+- 13:12 – Completion-Aufrufe scheitern mit `Temporary failure in name resolution` für `generativelanguage.googleapis.com` und `api.groq.com`. Auch `curl -I https://generativelanguage.googleapis.com` scheitert mit `Could not resolve host`.
+- 13:12 – LiteLLM versucht den konfigurierten Fallback (Gemini→Groq und Groq→Gemini); beide Provider-Aufrufe scheitern am selben DNS-Fehler. OpenRouter wurde mangels optionalem Key nicht getestet.
+- 13:12 – OpenClaw-Konfiguration validiert: Base URL `http://localhost:4000/v1`, Env-SecretRef `LITELLM_MASTER_KEY`, Primary `litellm/gemini-free`, Fallback `litellm/groq-free`, Gateway `loopback:18789`.
+- 13:12 – Gateway-Start erreicht nach langer State-/SQLite-Aktivierung den Lifecycle, endet anschließend mit `Killed` (Exit 137); HTTP-Server/Web-Chat lauscht nicht. Logs zeigen lange Agent-DB-Aktivierung und langsame SQLite-Transaktion; eine konkrete OOM-Ursache ließ sich aus verfügbaren cgroup-Daten nicht beweisen.
+- Ergebnis: Container, Modellkatalog, LiteLLM-Fallback und OpenClaw-Konfiguration sind bereit. Live-Antworten und Web-Chat/Anbieterwechsel sind wegen Provider-DNS-Ausfall und beendetem Gateway nicht bestätigt.
+- WEITER HIER: Codespace-Outbound-DNS beheben bzw. in einer Umgebung mit Provider-DNS fortsetzen; OpenClaw-State-/SQLite-Startverzögerung untersuchen, Gateway auf Loopback starten, danach Gemini- und Groq-Web-Chat-Antworten bestätigen.

@@ -52,4 +52,5 @@ clanker/
 ```
 
 ## Status
-Phase 0 (Prüfung) abgeschlossen: GO für OpenClaw. Nächster Schritt: Phase 1 (WSL2 + OpenClaw + Messenger-Test).
+Phase 0 abgeschlossen. Phase 2 ist konfiguriert; Live-Provider- und Web-Chat-Tests sind noch offen
+(Codespace-DNS-Auflösung zu Gemini/Groq sowie OpenClaw-Gateway-Startproblem). Siehe `docs/FORTSCHRITT.md`.
