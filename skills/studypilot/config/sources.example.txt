@@ -1,0 +1,25 @@
+# Beispiel-Modul StudyPilot – freie Wissensquellen (Tools)
+#
+# Alle Quellen sind KOSTENLOS. Keine Keys in diese Datei schreiben – nur die
+# Variablennamen stehen hier; echte Werte kommen in die .env (git-ignoriert).
+# Ohne Eintrag funktionieren die meisten Quellen trotzdem (ggf. mit kleinerem Tageslimit).
+#
+# Kontakt-E-Mail für höfliche Anfragen (Wikipedia/Wikisource/Crossref erwarten eine Kontaktangabe).
+# Wird nur im User-Agent bzw. als "mailto" an diese Dienste geschickt.
+SP_CONTACT_EMAIL
+
+# OpenAlex (Literatursuche): optionaler freier Schlüssel = mehr Tagesbudget. https://openalex.org/settings/api
+OPENALEX_API_KEY
+
+# Semantic Scholar (Literatursuche): optional, kostenlos. https://www.semanticscholar.org/product/api
+SEMANTIC_SCHOLAR_API_KEY
+
+# CORE (Open-Access-Volltexte): kostenloser Schlüssel nötig. https://core.ac.uk/services/api
+CORE_API_KEY
+
+# DIP Bundestag (parlamentarische Dokumente): öffentlicher Schlüssel auf https://dip.bundestag.de (Hilfe → API).
+# Wird regelmäßig ausgetauscht – ein Modell-/Quellen-Watch (siehe Phase 7) kann ablaufende Schlüssel melden.
+DIP_API_KEY
+
+# Hinweis: Welche Quellen ein Modul nutzt, ist modul-spezifisch und gehört hierher zum Modul,
+# nicht in den anwendungsneutralen Kern.

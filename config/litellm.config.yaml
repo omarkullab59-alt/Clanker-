@@ -3,18 +3,26 @@
 model_list:
   - model_name: gemini-free
     litellm_params:
-      model: gemini/gemini-1.5-flash
+      model: gemini/gemini-flash-latest
       api_key: os.environ/GEMINI_API_KEY
 
   - model_name: groq-free
     litellm_params:
-      model: groq/llama-3.1-8b-instant
+      model: groq/openai/gpt-oss-20b
       api_key: os.environ/GROQ_API_KEY
 
   - model_name: openrouter-free
     litellm_params:
+      # Nur ":free"-Modelle nutzen. Konkrete ID ggf. über Phase-7-Modell-Watch aktualisieren.
       model: openrouter/meta-llama/llama-3.1-8b-instruct:free
       api_key: os.environ/OPENROUTER_API_KEY
+
+  # NVIDIA NIM (build.nvidia.com) – kostenlose Testnutzung, OpenAI-kompatibel, kein Zahlungskonto.
+  # Modell-ID ist aktualisierbar (Phase-7-Modell-Watch); NVIDIA bietet laufend neue freie Modelle.
+  - model_name: nvidia-free
+    litellm_params:
+      model: nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b
+      api_key: os.environ/NVIDIA_API_KEY
 
   # Optional – lokales Modell über Ollama (nur falls genutzt):
   # - model_name: local-ollama
@@ -28,9 +36,10 @@ litellm_settings:
   # Automatische Fallbacks: ist der Standard (gemini-free) erschöpft/fehlerhaft,
   # versucht LiteLLM der Reihe nach die nächsten freien Anbieter – kein manuelles Umschalten nötig.
   fallbacks:
-    - gemini-free: ["groq-free", "openrouter-free"]
-    - groq-free: ["openrouter-free", "gemini-free"]
-    - openrouter-free: ["gemini-free", "groq-free"]
+    - gemini-free: ["groq-free", "openrouter-free", "nvidia-free"]
+    - groq-free: ["openrouter-free", "nvidia-free", "gemini-free"]
+    - openrouter-free: ["nvidia-free", "gemini-free", "groq-free"]
+    - nvidia-free: ["gemini-free", "groq-free", "openrouter-free"]
 
 # OpenClaw/Clients sprechen OpenClaw → LiteLLM über http://localhost:4000 (OpenAI-kompatibel),
 # als Modellname "gemini-free". Anbieterwechsel = nur den Modellnamen ändern, kein Code.
