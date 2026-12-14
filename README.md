@@ -37,7 +37,7 @@ Modul-Details stehen jeweils im Modul selbst, nicht im Kern. Siehe `docs/MODULE.
 ## Aufbau (Kurz)
 1. `cp .env.example .env` und Schlüssel eintragen.
 2. `docker compose up -d` startet n8n + LiteLLM.
-3. OpenClaw separat unter WSL2 aufsetzen (siehe `docs/PHASEN.md`, Phase 1).
+3. OpenClaw separat aufsetzen (siehe `docs/PHASEN.md`, Phase 1). Für den ersten Test den lokalen Web-Chat auf 127.0.0.1 nutzen; Messenger werden erst später freigeschaltet.
 4. Fortschritt in `docs/FORTSCHRITT.md` pflegen.
 
 ## Ordnerstruktur

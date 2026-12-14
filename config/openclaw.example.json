@@ -10,11 +10,10 @@
     "api_base": "http://localhost:4000",
     "note": "zeigt auf LiteLLM; Modellname z. B. gemini-free"
   },
-  "channels": {
-    "discord": {
-      "enabled": true,
-      "token_env": "DISCORD_BOT_TOKEN"
-    }
+  "chat": {
+    "web": true,
+    "bind": "127.0.0.1",
+    "messengers": []
   },
   "skills_dir": "./skills"
 }

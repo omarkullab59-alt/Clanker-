@@ -10,8 +10,9 @@
 1. WSL2 + Node 24 prüfen/installieren.
 2. `npm install -g openclaw@latest`, dann `openclaw onboard --install-daemon`.
 3. Konfig (siehe `config/openclaw.example.json`); Anbieter-Key via `.env`.
-4. Messenger-Token eintragen, Kanal einhängen.
-5. Ziel: „Hallo" im Messenger → Antwort über einen freien Anbieter.
+4. Ohne Messenger laufen lassen: OpenClaws eingebaute Web-Chat-Oberfläche an Loopback (127.0.0.1) nutzen.
+5. Ziel: „Hallo" im lokalen Web-Chat → Antwort über einen freien Anbieter (zuerst Gemini direkt).
+6. Telegram oder Discord erst nach Phase 2 und ausdrücklicher Freigabe einhängen.
 
 **Phase 2 – Neutraler Motor**
 - `docker compose up -d` (LiteLLM + n8n). OpenClaw auf LiteLLM zeigen lassen (`http://localhost:4000`).
