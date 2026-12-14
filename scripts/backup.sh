@@ -26,6 +26,10 @@ if [[ -z "$DESTINATION" ]]; then
   DESTINATION="$ROOT_DIR/backups/$(date +%Y%m%d-%H%M%S)"
 fi
 
+if [[ -L "$DESTINATION" ]]; then
+  echo "FEHLER: Symlink als Backup-Ziel wird nicht unterstützt." >&2
+  exit 1
+fi
 ROOT_DIR="$(realpath -e -- "$ROOT_DIR")"
 DESTINATION="$(realpath -m -- "$DESTINATION")"
 if [[ "$DESTINATION" == "/" || "$DESTINATION" == "$ROOT_DIR" ]]; then
@@ -38,10 +42,17 @@ case "$ROOT_DIR/" in
     exit 1
     ;;
 esac
-if [[ -L "$DESTINATION" ]]; then
-  echo "FEHLER: Symlink als Backup-Ziel wird nicht unterstützt." >&2
-  exit 1
-fi
+case "$DESTINATION/" in
+  "$ROOT_DIR/"*)
+    case "$DESTINATION/" in
+      "$ROOT_DIR/backups/"*) ;;
+      *)
+        echo "FEHLER: Backup-Ziele innerhalb des Projekts müssen unter backups/ liegen." >&2
+        exit 1
+        ;;
+    esac
+    ;;
+esac
 if [[ -e "$DESTINATION" ]]; then
   if [[ "$FORCE" != true ]]; then
     echo "FEHLER: Ziel existiert bereits; mit --force darf es ersetzt werden." >&2

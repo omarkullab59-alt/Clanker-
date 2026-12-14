@@ -73,3 +73,30 @@ def test_restore_dry_run_changes_nothing_and_force_restores_data(tmp_path):
         '{"v": 1}\n'
     )
     assert (project / "memory/private.sqlite3").read_bytes() == b"database"
+
+
+def test_backup_refuses_to_replace_project_data_even_with_force(tmp_path):
+    project = project_fixture(tmp_path)
+
+    result = run_script(
+        project,
+        "backup.sh",
+        str(project / "workflows"),
+        "--force",
+    )
+
+    assert result.returncode == 1
+    assert (project / "workflows/example.json").read_text(encoding="utf-8") == (
+        '{"v": 1}\n'
+    )
+
+
+def test_restore_refuses_active_memory_as_backup_source(tmp_path):
+    project = project_fixture(tmp_path)
+
+    result = run_script(project, "restore.sh", str(project / "memory"))
+
+    assert result.returncode == 1
+    assert (project / "memory/example/topic.md").read_text(encoding="utf-8") == (
+        "Demo: Ä\n"
+    )

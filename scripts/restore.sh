@@ -39,10 +39,18 @@ if [[ ! -d "$SOURCE/workflows" || ! -d "$SOURCE/memory" ]]; then
   echo "FEHLER: Backup muss workflows/ und memory/ enthalten." >&2
   exit 1
 fi
-if [[ "$SOURCE" == "$ROOT_DIR" || "$SOURCE" == "$ROOT_DIR/workflows" || "$SOURCE" == "$ROOT_DIR/memory" ]]; then
+case "$ROOT_DIR/" in
+  "$SOURCE/"*)
+    echo "FEHLER: Projektordner oder übergeordnete Verzeichnisse können nicht als Backup-Quelle dienen." >&2
+    exit 1
+    ;;
+esac
+case "$SOURCE/" in
+  "$ROOT_DIR/workflows/"*|"$ROOT_DIR/memory/"*)
   echo "FEHLER: Projektordner oder aktive Daten können nicht als Backup-Quelle dienen." >&2
   exit 1
-fi
+  ;;
+esac
 
 if [[ "$DRY_RUN" == true ]]; then
   echo "DRY-RUN: würde workflows/ und memory/ aus $SOURCE wiederherstellen."
