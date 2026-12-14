@@ -249,57 +249,88 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-/* 3D-Holokern (eigenes Design, keine fremde Marke). Lädt Three.js vom CDN; fehlt es, bleibt das Cockpit voll nutzbar. */
+/* 3D-Neuronenkern (eigenes Design, keine fremde Marke): lebendiges Netz, das atmet und beim Antworten pulsiert. */
 (function(){
   "use strict";
   var canvas=document.getElementById("core3d");
   if(!canvas || typeof THREE==="undefined"){ return; }
   var reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
   var COLORS={idle:0x1FD4C4, listen:0x53E6FF, work:0xFFB357, alert:0xFF5C6C};
-  var current=new THREE.Color(COLORS.idle), target=new THREE.Color(COLORS.idle);
+  var ACT={idle:0.16, listen:0.55, work:1.0, alert:0.8};   // Atem-Intensität je Zustand
+  var current=new THREE.Color(COLORS.idle), targetCol=new THREE.Color(COLORS.idle);
+  var activity=ACT.idle, actTarget=ACT.idle;
 
   var renderer;
   try{ renderer=new THREE.WebGLRenderer({canvas:canvas, alpha:true, antialias:true}); }
   catch(e){ return; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
   var scene=new THREE.Scene();
-  var camera=new THREE.PerspectiveCamera(50, 1, 0.1, 100); camera.position.z=5.2;
+  var camera=new THREE.PerspectiveCamera(52, 1, 0.1, 100); camera.position.z=5.4;
   var group=new THREE.Group(); scene.add(group);
 
-  var sphereMat=new THREE.MeshBasicMaterial({color:current.clone(), wireframe:true, transparent:true, opacity:0.55});
-  group.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.7,1), sphereMat));
-  var coreMat=new THREE.MeshBasicMaterial({color:current.clone(), transparent:true, opacity:0.92});
-  var core=new THREE.Mesh(new THREE.SphereGeometry(0.6,24,24), coreMat); group.add(core);
-  var ring1=new THREE.Mesh(new THREE.TorusGeometry(2.35,0.016,8,110), new THREE.MeshBasicMaterial({color:current.clone(), transparent:true, opacity:0.55}));
-  var ring2=new THREE.Mesh(new THREE.TorusGeometry(2.05,0.012,8,110), new THREE.MeshBasicMaterial({color:current.clone(), transparent:true, opacity:0.4}));
-  ring1.rotation.x=1.15; ring2.rotation.y=1.1; group.add(ring1); group.add(ring2);
+  // Neuronen (Knoten)
+  var N=64, base=[], phase=[], speed=[];
+  for(var i=0;i<N;i++){
+    var r=0.7+Math.random()*1.7, a=Math.random()*Math.PI*2, b=Math.acos(2*Math.random()-1);
+    base.push(new THREE.Vector3(r*Math.sin(b)*Math.cos(a), r*Math.sin(b)*Math.sin(a), r*Math.cos(b)));
+    phase.push(Math.random()*Math.PI*2); speed.push(0.6+Math.random()*0.9);
+  }
+  var nodePos=new Float32Array(N*3);
+  var nodeGeo=new THREE.BufferGeometry(); nodeGeo.setAttribute("position", new THREE.BufferAttribute(nodePos,3));
+  var nodeMat=new THREE.PointsMaterial({color:current.clone(), size:0.09, transparent:true, opacity:0.95, blending:THREE.AdditiveBlending, depthWrite:false});
+  group.add(new THREE.Points(nodeGeo, nodeMat));
 
-  var N=240, posArr=new Float32Array(N*3);
-  for(var i=0;i<N;i++){ var r=2.7+Math.random()*1.5, a=Math.random()*Math.PI*2, b=Math.acos(2*Math.random()-1);
-    posArr[i*3]=r*Math.sin(b)*Math.cos(a); posArr[i*3+1]=r*Math.sin(b)*Math.sin(a); posArr[i*3+2]=r*Math.cos(b); }
-  var pg=new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(posArr,3));
-  var pMat=new THREE.PointsMaterial({color:current.clone(), size:0.03, transparent:true, opacity:0.6});
-  var points=new THREE.Points(pg, pMat); scene.add(points);
+  // Synapsen (Verbindungen zu nahen Knoten)
+  var pairs=[];
+  for(var x=0;x<N;x++){ for(var y=x+1;y<N;y++){ if(base[x].distanceTo(base[y])<1.25){ pairs.push(x,y); } } }
+  var linePos=new Float32Array(pairs.length*3);
+  var lineGeo=new THREE.BufferGeometry(); lineGeo.setAttribute("position", new THREE.BufferAttribute(linePos,3));
+  var lineMat=new THREE.LineBasicMaterial({color:current.clone(), transparent:true, opacity:0.22, blending:THREE.AdditiveBlending, depthWrite:false});
+  group.add(new THREE.LineSegments(lineGeo, lineMat));
 
-  function applyColor(c){ sphereMat.color.copy(c); coreMat.color.copy(c); ring1.material.color.copy(c); ring2.material.color.copy(c); pMat.color.copy(c); }
+  // Kern
+  var coreMat=new THREE.MeshBasicMaterial({color:current.clone(), transparent:true, opacity:0.9, blending:THREE.AdditiveBlending, depthWrite:false});
+  var core=new THREE.Mesh(new THREE.SphereGeometry(0.28,20,20), coreMat); group.add(core);
+
+  function applyColor(c){ nodeMat.color.copy(c); lineMat.color.copy(c); coreMat.color.copy(c); }
   function resize(){ var w=canvas.clientWidth||300, h=canvas.clientHeight||240; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
   window.addEventListener("resize", resize); resize();
 
-  var t=0;
-  function frame(){
-    t+=0.016; current.lerp(target,0.06); applyColor(current);
-    group.rotation.y+=0.004; group.rotation.x=Math.sin(t*0.3)*0.14;
-    ring1.rotation.z+=0.01; ring2.rotation.z-=0.013;
-    var s=1+Math.sin(t*1.6)*0.06; core.scale.set(s,s,s);
-    points.rotation.y-=0.0015;
+  var tmp=new THREE.Vector3(), t=0;
+  function step(dt){
+    t+=dt;
+    current.lerp(targetCol,0.05); applyColor(current);
+    activity+=(actTarget-activity)*0.04;
+    var breath=1 + Math.sin(t*0.9)*0.05 + Math.sin(t*(2.2+activity*3.0))*0.06*activity;
+    var amp=0.06+activity*0.16;
+    for(var i=0;i<N;i++){
+      tmp.copy(base[i]).multiplyScalar(breath);
+      tmp.x+=Math.sin(t*speed[i]+phase[i])*amp;
+      tmp.y+=Math.cos(t*speed[i]*0.8+phase[i])*amp;
+      tmp.z+=Math.sin(t*speed[i]*1.1+phase[i]*1.3)*amp;
+      nodePos[i*3]=tmp.x; nodePos[i*3+1]=tmp.y; nodePos[i*3+2]=tmp.z;
+    }
+    for(var k=0;k<pairs.length;k+=2){
+      var ai=pairs[k]*3, bi=pairs[k+1]*3, o=(k/2)*6;
+      linePos[o]=nodePos[ai]; linePos[o+1]=nodePos[ai+1]; linePos[o+2]=nodePos[ai+2];
+      linePos[o+3]=nodePos[bi]; linePos[o+4]=nodePos[bi+1]; linePos[o+5]=nodePos[bi+2];
+    }
+    nodeGeo.attributes.position.needsUpdate=true;
+    lineGeo.attributes.position.needsUpdate=true;
+    nodeMat.size=0.075+activity*0.05;
+    nodeMat.opacity=0.8+activity*0.2;
+    lineMat.opacity=0.16+activity*0.26;
+    var cs=0.9+Math.sin(t*(2.0+activity*3.0))*0.12*(0.4+activity); core.scale.set(cs,cs,cs);
+    group.rotation.y+=0.0025+activity*0.003; group.rotation.x=Math.sin(t*0.25)*0.12;
     renderer.render(scene,camera);
-    requestAnimationFrame(frame);
   }
-  if(reduce){ resize(); renderer.render(scene,camera); }
-  else { frame(); }
+  if(reduce){ step(0); }
+  else { var last=performance.now(); (function loop(now){ var dt=Math.min(0.05,(now-last)/1000); last=now; step(dt); requestAnimationFrame(loop); })(performance.now()); }
 
-  window.__core3d={ setState:function(name){ if(COLORS[name]!=null){ target=new THREE.Color(COLORS[name]);
-    if(reduce){ current.copy(target); applyColor(current); renderer.render(scene,camera); } } } };
+  window.__core3d={ setState:function(name){
+    if(COLORS[name]!=null){ targetCol=new THREE.Color(COLORS[name]); actTarget=(ACT[name]!=null?ACT[name]:0.2);
+      if(reduce){ current.copy(targetCol); activity=actTarget; applyColor(current); step(0); } }
+  } };
 })();
 </script>
 <script>
