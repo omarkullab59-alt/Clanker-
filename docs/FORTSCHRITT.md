@@ -64,3 +64,15 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - `SECURITY.md` dokumentiert Bestätigungs-Gate, least privilege, Isolation, Nutzungsbedingungen, Cookie-/Login-Verbote und Secret-Behandlung.
 - Browser Use und Open Interpreter stehen nur als kommentierte optionalen Abhängigkeiten in `requirements-optional.txt` und `scripts/install.sh`.
 - WEITER HIER: Unit-Tests ausführen; echte Agenten, Netzzugriffe und Installationen bleiben gesperrt.
+
+## Live-Deployment auf Dauer-Host – 2026-12-14 (Phase 1 + 2 ABGESCHLOSSEN)
+- Hosting-Entscheidung getroffen: card-freier Dauer-Host (Azure for Students, Ubuntu 24.04) für ~3 Wochen; danach Migration auf eigenen PC (WSL2) geplant. Auto-Shutdown aus (24/7).
+- Repo auf dem Host geklont, `scripts/install.sh` ausgeführt (Docker, Node 24, Tailscale). Tailscale verbunden → privater Fernzugriff ohne offene Ports.
+- `.env` auf dem Host befüllt (git-ignoriert, nie committet). `scripts/bootstrap.sh` gestartet: LiteLLM (:4000) + n8n (:5678) laufen.
+- **Der im Codespace blockierende Provider-DNS-Ausfall besteht auf dem Dauer-Host NICHT** – ausgehende Verbindungen zu Gemini/Groq funktionieren.
+- Veraltete Modellnamen auf echte Provider-IDs korrigiert: `gemini/gemini-flash-latest` und `groq/openai/gpt-oss-20b`. (OpenRouter-ID noch offen.)
+- **Meilenstein Phase 2 erreicht:** LiteLLM liefert echte Antwort von Gemini („Hallo!") über `/v1/chat/completions`; Anbieterwechsel per Config ohne Code-Änderung bestätigt.
+- OpenClaw installiert und per `openclaw configure` eingerichtet (Primary `litellm/gemini-free`, Fallback `litellm/groq-free`).
+- OpenClaw als **systemd-Dienst mit Lingering** installiert → läuft dauerhaft, neustart- und abmeldefest. Gateway bleibt auf `127.0.0.1:18789` (nicht öffentlich).
+- **Meilenstein Phase 1 erreicht:** Health check grün (Gateway antwortet, Agent `clanker` default). Oberfläche privat über `tailscale serve` im eigenen Tailnet erreichbar (HTTPS, nur eigene Geräte, kein Funnel/öffentlich) → vom iPad/Browser nutzbar.
+- WEITER HIER: Phasen 3–7 als Repo-Code aufbauen (Beispiel-Modul-Skill, n8n-Workflows, Claude-CEO/Connector, Interface/Cockpit+Stimme, kontrolliertes Selbst-Update). Deploy-Schleife: Code im Repo → push → auf dem Host `git pull && scripts/bootstrap.sh`. Offen/klein: OpenRouter-Modell-ID fixen; Modellnamen-Fix in Repo zurückspielen; n8n-Erreichbarkeit prüfen; LICENSE-Name eintragen.
