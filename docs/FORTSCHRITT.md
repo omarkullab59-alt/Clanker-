@@ -76,3 +76,14 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - OpenClaw als **systemd-Dienst mit Lingering** installiert → läuft dauerhaft, neustart- und abmeldefest. Gateway bleibt auf `127.0.0.1:18789` (nicht öffentlich).
 - **Meilenstein Phase 1 erreicht:** Health check grün (Gateway antwortet, Agent `clanker` default). Oberfläche privat über `tailscale serve` im eigenen Tailnet erreichbar (HTTPS, nur eigene Geräte, kein Funnel/öffentlich) → vom iPad/Browser nutzbar.
 - WEITER HIER: Phasen 3–7 als Repo-Code aufbauen (Beispiel-Modul-Skill, n8n-Workflows, Claude-CEO/Connector, Interface/Cockpit+Stimme, kontrolliertes Selbst-Update). Deploy-Schleife: Code im Repo → push → auf dem Host `git pull && scripts/bootstrap.sh`. Offen/klein: OpenRouter-Modell-ID fixen; Modellnamen-Fix in Repo zurückspielen; n8n-Erreichbarkeit prüfen; LICENSE-Name eintragen.
+
+## Phase 3 – StudyPilot – 2026-12-14
+- 18:55 – Beispiel-Modul `skills/studypilot/` vervollständigt: `SKILL.md` beschreibt Funktionen, Befehle,
+  Schutzfilter, Zitatstatus, Offline-Betrieb und das Verbot bewerteter Automatik.
+- 18:55 – Guard, Orientierung, Flashcards, Dokumentadapter und Pipeline als zusammenhängende lokale Offline-Schnittstelle
+  ergänzt; die Pipeline unterstützt Schutzfilter, fehlende Dateien, Priorisierung und JSON-Ausgabe.
+- 18:55 – Unit-Tests für Pipeline-Fehlerstatus und Abschnittspriorisierung sowie klaren Dokument-Fehlertext ergänzt.
+- 19:06 – Alle 25 StudyPilot-Unit-Tests erfolgreich; Pipeline-Smoke-Test erfolgreich; vollständige Suite in dieser
+  Windows-Umgebung teilweise durch defekte `bash`-/WSL-RPC-Auflösung blockiert, nicht durch StudyPilot-Änderungen.
+- Nichts Privates oder Uni-Spezifisches wurde aufgenommen; alle Daten stammen aus `skills/studypilot/examples/`.
+- WEITER HIER: Änderungen als PR auf den Feature-Branch öffnen und Phase 3 erst nach grünem CI als abgeschlossen melden.

@@ -46,3 +46,31 @@ def test_uncited_result_is_explicitly_unconfirmed(tmp_path):
     result = MODULE.run_pipeline(source, patterns)
 
     assert result["citation_status"] == "unbestätigt"
+
+
+def test_missing_file_is_an_explicit_error(tmp_path):
+    missing = tmp_path / "missing.md"
+    patterns = tmp_path / "patterns.txt"
+    patterns.write_text("", encoding="utf-8")
+
+    result = MODULE.run_pipeline(missing, patterns)
+
+    assert result["status"] == "error"
+    assert "nicht gefunden" in result["message"]
+    assert result["cards"] == []
+
+
+def test_pipeline_returns_prioritized_sections(tmp_path):
+    source = tmp_path / "demo.md"
+    source.write_text(
+        "Einleitung\nPrüfungsrelevant: Verwaltungsreform\nLiteratur\n",
+        encoding="utf-8",
+    )
+    patterns = tmp_path / "patterns.txt"
+    patterns.write_text("", encoding="utf-8")
+
+    result = MODULE.run_pipeline(source, patterns, importance_hints=["prüfung"])
+
+    assert result["prioritized_sections"][0] == (
+        "Prüfungsrelevant: Verwaltungsreform"
+    )
