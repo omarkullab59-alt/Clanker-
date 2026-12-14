@@ -302,14 +302,26 @@
     document.getElementById("t-run").textContent="1";
     setState("listen"); logLine("Eingabe empfangen");
     setTimeout(function(){
-      setState("work"); logLine("Anfrage an LiteLLM → gemini-free");
+      setState("work"); logLine("Lokale Cockpit-Anfrage wird vorbereitet");
     }, reduce?0:650);
     setTimeout(function(){
-      addMsg(replies[ri%replies.length], "c"); ri++;
-      logLine("Antwort erhalten · 1 Aufgabe erledigt");
-      document.getElementById("t-run").textContent="0";
-      var done=document.getElementById("t-done"); done.textContent=(parseInt(done.textContent,10)+1);
-      setState("idle"); busy=false;
+      fetch("/api/chat", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({message:userText})
+      }).then(function(r){return r.json();}).then(function(data){
+        addMsg(data.reply || replies[ri%replies.length], "c"); ri++;
+        logLine(data.status==="ok"?"Lokale Antwort erhalten":"Freigabe-Gate aktiv");
+        setState(data.state==="alert"?"alert":"idle");
+      }).catch(function(){
+        addMsg(replies[ri%replies.length], "c"); ri++;
+        logLine("Lokaler Dienst nicht erreichbar · Offline-Fallback");
+        setState("idle");
+      }).finally(function(){
+        document.getElementById("t-run").textContent="0";
+        var done=document.getElementById("t-done"); done.textContent=(parseInt(done.textContent,10)+1);
+        busy=false;
+      });
     }, reduce?10:1800);
   }
   document.getElementById("chatform").addEventListener("submit", function(e){
@@ -330,7 +342,7 @@
     var no=document.createElement("button"); no.className="no"; no.textContent="ABBRECHEN";
     box.appendChild(ok); box.appendChild(no); warn.appendChild(box);
     logEl.scrollTop=logEl.scrollHeight;
-    ok.addEventListener("click",function(){ box.remove(); logLine("Freigegeben – Aktion wird ausgeführt"); addMsg("Freigabe erhalten. Aktion ausgeführt und protokolliert.","c"); setState("idle"); });
+    ok.addEventListener("click",function(){ box.remove(); logLine("Freigabe protokolliert – keine Aktion ausgeführt"); addMsg("Freigabe protokolliert. Diese Vorlage führt keine Aktion aus.","c"); setState("idle"); });
     no.addEventListener("click",function(){ box.remove(); logLine("Abgebrochen – nichts verändert"); addMsg("Abgebrochen. Es wurde nichts verändert.","c"); setState("idle"); });
   }
 
@@ -354,7 +366,15 @@
   ];
   var app=document.getElementById("app"), boot=document.getElementById("boot"), bl=document.getElementById("bootlog");
   function startApp(){ boot.classList.add("hide"); setTimeout(function(){boot.remove();},600); app.hidden=false; setState("idle");
-    logLine("System hochgefahren"); logLine("Motor verbunden · gemini-free"); }
+    logLine("System hochgefahren"); logLine("Lokaler Cockpit-Dienst verbunden");
+    fetch("/api/status").then(function(r){return r.json();}).then(function(status){
+      if(status.model){
+        var modelNode=document.querySelector(".kv .v");
+        if(modelNode){ modelNode.textContent=status.model; }
+      }
+      if(status.tasks){ document.getElementById("t-queue").textContent=String(status.tasks.queued); }
+    }).catch(function(){ logLine("Status-Endpunkt nicht erreichbar · statische Vorlage"); });
+  }
   if(reduce){ bl.textContent=bootLines.join("\n"); setTimeout(startApp,300); }
   else{
     var i=0;
