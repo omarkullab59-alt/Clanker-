@@ -24,4 +24,13 @@ model_list:
 
 litellm_settings:
   drop_params: true
-  # Standard-Reihenfolge der Anbieter kannst du in OpenClaw/Clients festlegen.
+  num_retries: 2
+  # Automatische Fallbacks: ist der Standard (gemini-free) erschöpft/fehlerhaft,
+  # versucht LiteLLM der Reihe nach die nächsten freien Anbieter – kein manuelles Umschalten nötig.
+  fallbacks:
+    - gemini-free: ["groq-free", "openrouter-free"]
+    - groq-free: ["openrouter-free", "gemini-free"]
+    - openrouter-free: ["gemini-free", "groq-free"]
+
+# OpenClaw/Clients sprechen OpenClaw → LiteLLM über http://localhost:4000 (OpenAI-kompatibel),
+# als Modellname "gemini-free". Anbieterwechsel = nur den Modellnamen ändern, kein Code.
