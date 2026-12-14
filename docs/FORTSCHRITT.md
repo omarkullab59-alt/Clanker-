@@ -87,3 +87,10 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
   Windows-Umgebung teilweise durch defekte `bash`-/WSL-RPC-Auflösung blockiert, nicht durch StudyPilot-Änderungen.
 - Nichts Privates oder Uni-Spezifisches wurde aufgenommen; alle Daten stammen aus `skills/studypilot/examples/`.
 - WEITER HIER: Änderungen als PR auf den Feature-Branch öffnen und Phase 3 erst nach grünem CI als abgeschlossen melden.
+
+## Phase 5 – Claude-CEO-/Connector – 2026-12-14
+- 19:29 – Branch direkt von `origin/main` vorbereitet; ausschließlich neutrale Connector-/Review-Struktur vorgesehen.
+- 19:29 – Offline-Blueprint für Rollen, Modul-Lauf und Bestätigungs-Gate ergänzt.
+- 19:29 – Kein API-Client, keine Secrets und keine Ausführungs-/Netzwerkaktion eingebaut.
+- 19:31 – Sechs Connector-Unit-Tests sowie der JSON-CLI-Smoke-Test erfolgreich; Syntaxprüfung erfolgreich.
+- WEITER HIER: Änderungen als PR gegen `main` öffnen und Phase 5 erst nach Prüfung abschließen.
