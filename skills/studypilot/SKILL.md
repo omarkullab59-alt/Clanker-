@@ -17,6 +17,8 @@ Schutzmuster bleiben außerhalb des öffentlichen Repos.
 - Fasst Material zusammen – **jede Aussage mit Beleg** (Zitatprüfung über `scripts/studypilot_guard.py`).
 - Erstellt Karteikarten (Frage/Antwort).
 - Orientierungsmodus: Wichtiges priorisieren, Unwichtiges knapp.
+- Orientierungsmodus als reine Python-Funktion:
+  `scripts/orientation.py::prioritize_sections(sections, importance_hints)`.
 
 ## Generische Regeln (Mechanismus, nicht personenbezogen)
 - **Geschützte-Dateien-Filter:** Vor jeder Verarbeitung `scripts/studypilot_guard.py protected-check <musterdatei>
