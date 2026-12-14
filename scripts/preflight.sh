@@ -44,5 +44,6 @@ if ((${#errors[@]} == 0)); then
   exit 0
 fi
 
-printf 'FEHLER: %s\n' "$(IFS='; '; echo "${errors[*]}")"
+printf -v summary '%s; ' "${errors[@]}"
+printf 'FEHLER: %s\n' "${summary%; }"
 exit 1

@@ -18,6 +18,8 @@ private Module** – solche mit eigenen Daten, vertraulichen Regeln oder nutzers
 Das Beispiel-Modul `studypilot` enthält einen reinen Orientierungsmodus
 (`prioritize_sections`) und einen Dateifilter, der mehrere Musterdateien laden kann.
 Geschützte Muster bleiben lokal; die öffentliche Vorlage enthält nur generische Beispiele.
+Die ebenfalls KI-freie `flashcards.py`-Hilfsfunktion erstellt Karten aus
+`Begriff: Erklärung`-Zeilen und kann sie als TSV exportieren.
 
 ## Beispiel-Struktur
 ```

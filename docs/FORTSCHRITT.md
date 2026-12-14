@@ -26,3 +26,12 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - 13:12 – Gateway-Start erreicht nach langer State-/SQLite-Aktivierung den Lifecycle, endet anschließend mit `Killed` (Exit 137); HTTP-Server/Web-Chat lauscht nicht. Logs zeigen lange Agent-DB-Aktivierung und langsame SQLite-Transaktion; eine konkrete OOM-Ursache ließ sich aus verfügbaren cgroup-Daten nicht beweisen.
 - Ergebnis: Container, Modellkatalog, LiteLLM-Fallback und OpenClaw-Konfiguration sind bereit. Live-Antworten und Web-Chat/Anbieterwechsel sind wegen Provider-DNS-Ausfall und beendetem Gateway nicht bestätigt.
 - WEITER HIER: Codespace-Outbound-DNS beheben bzw. in einer Umgebung mit Provider-DNS fortsetzen; OpenClaw-State-/SQLite-Startverzögerung untersuchen, Gateway auf Loopback starten, danach Gemini- und Groq-Web-Chat-Antworten bestätigen.
+
+## Offline-Codearbeiten – 2026-12-14
+- KI-freie `text_to_cards`- und `cards_to_tsv`-Funktionen ergänzt; Duplikat- und UTF-8/Umlaut-Fälle getestet.
+- Offline-Preflight ergänzt: .env-Namen ohne Werte, YAML, Compose-Konfiguration und Ports geprüft; bei Fehlern nur sichere Zusammenfassung ausgegeben.
+- Makefile-Ziele für test/preflight/up/down/lint ergänzt und Ruff-CI-Job hinzugefügt.
+- 29 Unit-Tests erfolgreich; `bash -n`, YAML-, JSON- und Diff-Prüfungen erfolgreich.
+- Lokaler Preflight meldet erwartungsgemäß fehlendes `OPENROUTER_API_KEY` und belegte Ports 4000/5678; er hat keine Dienste gestartet.
+- Ruff ist in dieser Offline-Umgebung nicht installiert; der CI-Job installiert Ruff vor dem Lint-Lauf.
+- WEITER HIER: Im CI-Run Ruff-Ergebnis prüfen; für erfolgreiches lokales Preflight alle `.env.example`-Variablen setzen und Ports 4000/5678 freigeben.

@@ -42,6 +42,9 @@ eigenes, privates Repo und werden lokal eingehängt – **nicht** in dieses öff
 
 Für ein Ubuntu-System kann `scripts/install.sh` git, Docker + Compose, Node 24 und Tailscale installieren,
 ohne Dienste zu starten oder Secrets anzulegen. Das Skript benötigt `sudo`.
+`make test`, `make lint` und `make preflight` führen lokale Prüfungen aus; Preflight startet keine Dienste
+und prüft unter anderem Secrets nur auf Vorhandensein, niemals durch Ausgabe ihrer Werte.
+Preflight benötigt Python 3, Ruby (YAML-Prüfung) und Docker Compose; `scripts/install.sh` installiert Python 3 und Ruby mit.
 
 ## Ordnerstruktur
 ```
