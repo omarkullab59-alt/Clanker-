@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 FREE_MARKERS = ("-free", ":free")
 
@@ -43,7 +43,7 @@ def build_proposal(
 def read_json_models(path: Path) -> list[str]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, list):
-        raise ValueError("Fixture muss eine JSON-Liste sein.")
+        raise TypeError("Fixture muss eine JSON-Liste sein.")
     return [item for item in payload if isinstance(item, str)]
 
 

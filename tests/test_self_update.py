@@ -48,7 +48,7 @@ def test_model_watch_rejects_non_list_fixture(tmp_path):
     fixture = tmp_path / "models.json"
     fixture.write_text(json.dumps({"model": "demo-free"}), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="JSON-Liste"):
+    with pytest.raises(TypeError, match="JSON-Liste"):
         read_json_models(fixture)
 
 
