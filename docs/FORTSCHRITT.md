@@ -95,3 +95,10 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
   Anbieter und keine Netzwerkaufrufe vorgesehen.
 - Unit-Test ergänzt, dass der Smoke-Workflow offline bleibt und in der korrekten Reihenfolge verbunden ist.
 - WEITER HIER: Workflow- und bestehende Tests ausführen, als PR gegen `main` öffnen und erst nach Prüfung abschließen.
+
+## Phase 5 – Claude-CEO-/Connector – 2026-12-14
+- 19:29 – Branch direkt von `origin/main` vorbereitet; ausschließlich neutrale Connector-/Review-Struktur vorgesehen.
+- 19:29 – Offline-Blueprint für Rollen, Modul-Lauf und Bestätigungs-Gate ergänzt.
+- 19:29 – Kein API-Client, keine Secrets und keine Ausführungs-/Netzwerkaktion eingebaut.
+- 19:31 – Sechs Connector-Unit-Tests sowie der JSON-CLI-Smoke-Test erfolgreich; Syntaxprüfung erfolgreich.
+- WEITER HIER: Änderungen als PR gegen `main` öffnen und Phase 5 erst nach Prüfung abschließen.
