@@ -17,6 +17,7 @@ venv/
 # n8n / lokale Daten
 .n8n/
 data/
+backups/
 
 # Gedächtnis ist lokal/privat; nur explizite Demo-Beispiele sind versioniert.
 memory/**
