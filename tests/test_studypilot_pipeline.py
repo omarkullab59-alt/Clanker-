@@ -30,7 +30,7 @@ def test_normal_markdown_produces_cards_and_marks_uncited_summary(tmp_path):
     result = MODULE.run_pipeline(source, patterns)
 
     assert result["status"] == "ok"
-    assert result["citation_status"] == "belegt"
+    assert result["citation_status"] == "zitat_vorhanden"
     assert result["cards"] == [("Was bedeutet Verwaltung?", "Öffentliche Aufgaben [Beispielquelle]")]
     assert result["cards_tsv"] == (
         "Was bedeutet Verwaltung?\tÖffentliche Aufgaben [Beispielquelle]"

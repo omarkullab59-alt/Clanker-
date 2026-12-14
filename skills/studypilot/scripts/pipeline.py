@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
 """Lokale, kostenfreie StudyPilot-Pipeline mit austauschbarem Summarizer."""
 
-import sys
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import document
-import flashcards
-import studypilot_guard
+from skills.studypilot.scripts import document, flashcards, studypilot_guard
 
 Summarizer = Callable[[str], str]
 
@@ -41,7 +36,9 @@ def run_pipeline(
     text = document.extract_text(source)
     summary = summarizer(text)
     citation_status = (
-        "belegt" if studypilot_guard.has_citation(summary) else "unbestätigt"
+        "zitat_vorhanden"
+        if studypilot_guard.has_citation(summary)
+        else "unbestätigt"
     )
     cards = flashcards.text_to_cards(summary)
     return {
