@@ -1,0 +1,33 @@
+# Startet n8n + LiteLLM lokal. OpenClaw und Ollama laufen separat (siehe docs/PHASEN.md).
+# Start:  docker compose up -d     Stop:  docker compose down
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    container_name: clanker-litellm
+    restart: unless-stopped
+    ports:
+      - "${LITELLM_PORT:-4000}:4000"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+    volumes:
+      - ./config/litellm.config.yaml:/app/config.yaml:ro
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: clanker-n8n
+    restart: unless-stopped
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    environment:
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=${N8N_PORT:-5678}
+      - N8N_BASIC_AUTH_ACTIVE=${N8N_BASIC_AUTH_ACTIVE:-true}
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD:-change-me}
+    volumes:
+      - ./.n8n:/home/node/.n8n
+      - ./workflows:/workflows

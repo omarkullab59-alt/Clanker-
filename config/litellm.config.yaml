@@ -1,0 +1,27 @@
+# LiteLLM-Konfig-Vorlage: freie Anbieter als eine neutrale Schnittstelle.
+# Keys kommen aus .env (os.environ). Modelle/Namen bei Bedarf anpassen.
+model_list:
+  - model_name: gemini-free
+    litellm_params:
+      model: gemini/gemini-1.5-flash
+      api_key: os.environ/GEMINI_API_KEY
+
+  - model_name: groq-free
+    litellm_params:
+      model: groq/llama-3.1-8b-instant
+      api_key: os.environ/GROQ_API_KEY
+
+  - model_name: openrouter-free
+    litellm_params:
+      model: openrouter/meta-llama/llama-3.1-8b-instruct:free
+      api_key: os.environ/OPENROUTER_API_KEY
+
+  # Optional – lokales Modell über Ollama (nur falls genutzt):
+  # - model_name: local-ollama
+  #   litellm_params:
+  #     model: ollama/llama3.1
+  #     api_base: os.environ/OLLAMA_BASE_URL
+
+litellm_settings:
+  drop_params: true
+  # Standard-Reihenfolge der Anbieter kannst du in OpenClaw/Clients festlegen.

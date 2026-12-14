@@ -1,0 +1,20 @@
+{
+  "_hinweis": "Vorlage. Echte Konfig liegt unter ~/.openclaw/openclaw.json (nach 'openclaw onboard'). Keys NIE hier eintragen – via .env/Umgebung.",
+  "gateway": {
+    "bind": "127.0.0.1",
+    "port": 18789,
+    "expose_public": false
+  },
+  "model": {
+    "provider": "openai_compatible",
+    "api_base": "http://localhost:4000",
+    "note": "zeigt auf LiteLLM; Modellname z. B. gemini-free"
+  },
+  "channels": {
+    "discord": {
+      "enabled": true,
+      "token_env": "DISCORD_BOT_TOKEN"
+    }
+  },
+  "skills_dir": "./skills"
+}

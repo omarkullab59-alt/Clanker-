@@ -1,0 +1,22 @@
+# Secrets – NIEMALS committen
+.env
+*.key
+*.pem
+config/*.local.*
+
+# Node / Python
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# n8n / lokale Daten
+.n8n/
+data/
+
+# Betriebssystem / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

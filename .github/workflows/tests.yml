@@ -1,0 +1,48 @@
+name: tests
+
+# Testet automatisch bei jedem Push / Pull Request – läuft auf GitHubs Servern, ohne deinen PC.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (nur falls requirements vorhanden)
+        run: |
+          if [ -f requirements.txt ]; then
+            python -m pip install --upgrade pip
+            pip install -r requirements.txt
+          else
+            echo "keine requirements.txt – übersprungen"
+          fi
+      - name: Pytest (nur falls Tests vorhanden)
+        run: |
+          if ls tests/*.py test_*.py >/dev/null 2>&1; then
+            pip install pytest
+            pytest -q
+          else
+            echo "keine Python-Tests gefunden – übersprungen"
+          fi
+
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install & Test (nur falls package.json vorhanden)
+        run: |
+          if [ -f package.json ]; then
+            npm ci || npm install
+            npm test --if-present
+          else
+            echo "keine package.json – übersprungen"
+          fi
