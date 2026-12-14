@@ -1,0 +1,9 @@
+# PDF-/Office-Dokumente zu Markdown konvertieren
+docling
+
+# OCR: Python-Anbindung und PDF-OCR-Werkzeug (Tesseract-Binary separat installieren)
+pytesseract
+ocrmypdf
+
+# Client für einen separat selbst gehosteten LibreTranslate-Dienst
+libretranslate-client

@@ -41,3 +41,8 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - Nur `memory/example/**` ist freigegeben; sonstige Gedächtnis-Inhalte bleiben lokal/privat ignoriert.
 - Dokumentation zu lokalem Inhalt und späterem Graph-/Ultron-Ausbau ergänzt.
 - WEITER HIER: Gedächtnis-Unit-Tests und Git-Ignore-Regeln prüfen.
+
+## Optionale Dokument-Tools – 2026-12-14
+- Offline-Stub für UTF-8-Text/Markdown und Hinweise für fehlende Docling-/Tesseract-Backends ergänzt.
+- Optionale Pakete nur in `requirements-optional.txt` dokumentiert; Installer enthält ausschließlich auskommentierte manuelle Befehle.
+- WEITER HIER: Dokument-Stub-Tests und Offline-/CI-Prüfungen ausführen.

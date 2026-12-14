@@ -28,6 +28,14 @@ Fallback; echte Inhalte bleiben lokal/privat und sind durch `.gitignore`
 ausgeschlossen. Ein echter Embedder kann später separat ergänzt werden. Ein
 semantischer Graph bzw. Ultron ist für eine spätere Erweiterung vorgesehen.
 
+## Dokument-Backends
+`skills/studypilot/scripts/document.py::extract_text(path, backend="stub")` liest
+`.md` und `.txt` direkt. Andere Formate liefern zunächst einen Hinweis statt
+Bibliotheken nachzuladen. Ein Backend wird erst aktiviert, wenn seine optionale
+Abhängigkeit manuell installiert und der Adapter implementiert/getestet wurde;
+die Liste steht in `requirements-optional.txt`. Docling ist für PDF->Markdown,
+Tesseract für OCR vorgesehen. Tests und Standardbetrieb bleiben offline.
+
 ## Beispiel-Struktur
 ```
 skills/<modulname>/

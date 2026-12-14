@@ -53,3 +53,9 @@ fi
 
 echo "Installation abgeschlossen. Docker, Compose, Node 24 und Tailscale sind installiert."
 echo "Keine Dienste wurden dauerhaft gestartet und keine Secrets wurden angelegt."
+
+# Optionale Tools (manuell, auf dem Server):
+# python3 -m pip install docling
+# sudo apt-get install tesseract-ocr
+# python3 -m pip install pytesseract ocrmypdf
+# python3 -m pip install libretranslate-client
