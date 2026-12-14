@@ -109,6 +109,25 @@
   .foot{display:flex;flex-wrap:wrap;gap:6px 16px;font-family:var(--mono);font-size:11px;color:var(--dim);border-top:1px solid var(--line);padding-top:10px;flex:0 0 auto}
   .foot .proto{color:var(--amber)}
 
+  .chat-tools{margin-left:auto;display:flex;gap:8px}
+  .ctool{background:transparent;border:1px solid var(--line);color:var(--muted);font-family:var(--mono);font-size:10.5px;letter-spacing:1px;border-radius:7px;padding:4px 8px;cursor:pointer;transition:border-color .3s,color .3s}
+  .ctool:hover{border-color:var(--lime);color:var(--lime)}
+
+  /* Reel-/Swipe-Lernmodus (TikTok-Stil) */
+  #learn{position:fixed;inset:0;z-index:120;background:rgba(6,9,14,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px}
+  #learn[hidden]{display:none}
+  .learn-top{position:absolute;top:16px;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .learn-x{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;width:34px;height:34px;cursor:pointer;font-size:14px}
+  .learn-card{width:min(520px,92vw);height:min(62vh,620px);border:1px solid rgba(196,239,47,.35);border-radius:22px;background:linear-gradient(180deg,#0E1623,#0B121D);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;cursor:pointer;position:relative;box-shadow:0 0 40px rgba(31,212,196,.08);user-select:none}
+  .lc-side{font-size:24px;line-height:1.4;max-width:100%}
+  .lc-q{color:var(--text);font-weight:600}
+  .lc-a{color:var(--lime);font-size:21px}
+  .lc-hint{position:absolute;bottom:16px;left:0;right:0;font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--dim)}
+  .learn-ctrl{display:flex;gap:10px}
+  .learn-ctrl button{background:transparent;border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:12px;letter-spacing:1px;border-radius:10px;padding:10px 16px;cursor:pointer;transition:border-color .3s,color .3s}
+  .learn-ctrl button:hover{border-color:var(--lime);color:var(--lime)}
+  .learn-empty{color:var(--muted);font-size:15px}
+
   #boot{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;
     flex-direction:column;gap:14px;font-family:var(--mono);transition:opacity .5s}
   #boot .bm{width:60px;height:60px;filter:drop-shadow(0 0 12px var(--teal))}
@@ -191,7 +210,7 @@
 
     <div class="chatwrap">
       <div class="panel chat">
-        <h2>Gespräch</h2>
+        <h2>Gespräch<span class="chat-tools"><button type="button" id="learnbtn" class="ctool">📚 Lernen</button><button type="button" id="ankibtn" class="ctool">⬇ Anki</button></span></h2>
         <div class="msgs" id="msgs">
           <div class="msg c"><span class="who">CLANKER</span>Systeme hochgefahren. Motor über LiteLLM verbunden. Wie kann ich helfen?</div>
         </div>
@@ -210,6 +229,21 @@
     <span>TAILNET · nur eigene Geräte</span>
     <span>GATEWAY 127.0.0.1:18789</span>
     <span class="proto">● PROTOTYP – Daten simuliert</span>
+  </div>
+</div>
+
+<!-- Reel-/Swipe-Lernmodus -->
+<div id="learn" hidden>
+  <div class="learn-top"><span id="learnprog">0 / 0</span><button class="learn-x" id="learnclose" aria-label="Schließen">✕</button></div>
+  <div class="learn-card" id="learncard">
+    <div class="lc-side lc-q" id="lc-q">—</div>
+    <div class="lc-side lc-a" id="lc-a" hidden>—</div>
+    <div class="lc-hint" id="lc-hint">Tippen = umdrehen · wischen/Pfeile = weiter</div>
+  </div>
+  <div class="learn-ctrl">
+    <button id="learnprev">↑ zurück</button>
+    <button id="learnflip">umdrehen</button>
+    <button id="learnnext">weiter ↓</button>
   </div>
 </div>
 
@@ -430,6 +464,58 @@
       };
       reader.readAsDataURL(f);
     });
+  })();
+
+  // ---- Reel-/Swipe-Lernmodus ----
+  (function setupLearn(){
+    var openBtn=document.getElementById("learnbtn"), ankiBtn=document.getElementById("ankibtn"),
+        overlay=document.getElementById("learn");
+    if(!openBtn||!overlay){ return; }
+    var qEl=document.getElementById("lc-q"), aEl=document.getElementById("lc-a"),
+        prog=document.getElementById("learnprog"), card=document.getElementById("learncard"),
+        hint=document.getElementById("lc-hint");
+    var cards=[], idx=0, flipped=false;
+    function render(){
+      if(!cards.length){
+        qEl.className="lc-side learn-empty"; qEl.textContent="Noch keine Karteikarten.";
+        aEl.hidden=true; prog.textContent="0 / 0"; hint.textContent="Lade zuerst ein PDF/Text hoch (📎).";
+        return;
+      }
+      var c=cards[idx]; qEl.className="lc-side lc-q"; qEl.textContent=c[0];
+      aEl.textContent=c[1]; aEl.hidden=!flipped;
+      prog.textContent=(idx+1)+" / "+cards.length;
+      hint.textContent=flipped?"wischen ↑/↓ oder Pfeile = weiter":"tippen = Antwort zeigen";
+    }
+    function flip(){ if(cards.length){ flipped=!flipped; render(); } }
+    function go(d){ if(cards.length){ idx=(idx+d+cards.length)%cards.length; flipped=false; render(); } }
+    function open(){
+      overlay.hidden=false;
+      fetch("/api/cards").then(function(r){return r.json();}).then(function(dz){
+        cards=(dz&&dz.cards)||[]; idx=0; flipped=false; render();
+      }).catch(function(){ cards=[]; render(); });
+    }
+    function close(){ overlay.hidden=true; }
+    openBtn.addEventListener("click", open);
+    document.getElementById("learnclose").addEventListener("click", close);
+    card.addEventListener("click", flip);
+    document.getElementById("learnflip").addEventListener("click", function(e){ e.stopPropagation(); flip(); });
+    document.getElementById("learnnext").addEventListener("click", function(e){ e.stopPropagation(); go(1); });
+    document.getElementById("learnprev").addEventListener("click", function(e){ e.stopPropagation(); go(-1); });
+    if(ankiBtn){ ankiBtn.addEventListener("click", function(){ window.location.href="/api/cards.tsv"; }); }
+    document.addEventListener("keydown", function(e){
+      if(overlay.hidden){ return; }
+      if(e.key==="Escape"){ close(); }
+      else if(e.key==="ArrowDown"){ e.preventDefault(); go(1); }
+      else if(e.key==="ArrowUp"){ e.preventDefault(); go(-1); }
+      else if(e.key===" "||e.key==="Enter"){ e.preventDefault(); flip(); }
+    });
+    var sy=null;
+    card.addEventListener("touchstart", function(e){ sy=e.touches[0].clientY; }, {passive:true});
+    card.addEventListener("touchend", function(e){
+      if(sy===null){ return; }
+      var dy=e.changedTouches[0].clientY - sy; sy=null;
+      if(Math.abs(dy)>=40){ if(dy<0){ go(1); } else { go(-1); } }
+    }, {passive:true});
   })();
 
   // ---- bestätigungs-demo (roter zustand) ----

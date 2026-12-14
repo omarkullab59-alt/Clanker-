@@ -138,3 +138,12 @@ def test_process_document_reports_unsupported_without_crash():
     result = cockpit_server.process_document("scan.png", b"\x89PNG")
     assert result["status"] == "error"
     assert "backend" in result["message"]
+
+
+def test_card_store_roundtrip_and_tsv(tmp_path, monkeypatch):
+    monkeypatch.setattr(cockpit_server, "CARDS_FILE", tmp_path / "cards.json")
+    assert cockpit_server.load_cards() == []
+    cockpit_server.add_cards([["Demokratie", "Herrschaft des Volkes"], ["Gewaltenteilung", "Trennung"]])
+    cards = cockpit_server.load_cards()
+    assert len(cards) == 2
+    assert "Demokratie\tHerrschaft des Volkes" in cockpit_server.cards_to_tsv(cards)

@@ -145,6 +145,36 @@ def summarize_document(text: str) -> str:
         return "Zusammenfassung nicht möglich – Motor gerade nicht erreichbar."
 
 
+CARDS_FILE = ROOT / "data" / "cards.json"
+
+
+def load_cards() -> list[list[str]]:
+    """Lädt die gesammelten Karteikarten (lokal, nur auf diesem Host)."""
+    try:
+        data = json.loads(CARDS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [[str(c[0]), str(c[1])] for c in data if isinstance(c, (list, tuple)) and len(c) == 2]
+
+
+def add_cards(cards: Any) -> None:
+    """Hängt neue Karteikarten an die lokale Sammlung an."""
+    if not cards:
+        return
+    existing = load_cards()
+    existing.extend([[str(c[0]), str(c[1])] for c in cards if len(c) == 2])
+    try:
+        CARDS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        CARDS_FILE.write_text(json.dumps(existing, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def cards_to_tsv(cards: list[list[str]]) -> str:
+    """Anki-importierbares TSV: Vorderseite<TAB>Rückseite, eine Karte pro Zeile."""
+    return "\n".join(c[0] + "\t" + c[1] for c in cards)
+
+
 def process_document(filename: str, data: bytes, max_chars: int = 12000) -> dict[str, Any]:
     """Prüft, extrahiert und fasst ein hochgeladenes Dokument zusammen (StudyPilot-Tool)."""
     document, flashcards, guard = _studypilot()
@@ -181,6 +211,7 @@ def process_document(filename: str, data: bytes, max_chars: int = 12000) -> dict
     citation_status = "zitat_vorhanden" if guard.has_citation(text) else "unbestätigt"
     summary = summarize_document(text[:max_chars])
     cards = flashcards.text_to_cards(summary)
+    add_cards(cards)
     return {
         "status": "ok",
         "filename": safe_name,
@@ -206,6 +237,19 @@ class CockpitHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/status":
             self.send_json(200, cockpit_status())
+            return
+        if path == "/api/cards":
+            self.send_json(200, {"status": "ok", "cards": load_cards()})
+            return
+        if path == "/api/cards.tsv":
+            body = cards_to_tsv(load_cards()).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/tab-separated-values; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="clanker-karten.tsv"')
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
             return
         if path not in ("", "/"):
             self.send_json(404, {"status": "not_found"})
