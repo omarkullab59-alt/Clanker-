@@ -83,9 +83,9 @@ werden lokal eingehängt – **nicht** in dieses öffentliche Repo. Details: `do
 | 1 | Kern-Fundament über Web-Chat | ✅ live auf Host |
 | 2 | Neutraler Motor (LiteLLM, freie Anbieter, Fallback) | ✅ live auf Host |
 | 3 | Erstes Modul (Beispiel-Skill) | ✅ |
-| 4 | Automatisierung (n8n-Workflow) | 🔧 in Arbeit |
-| 5 | Claude als CEO/Connector | 🔧 in Arbeit |
-| 6 | Interface: Cockpit + Stimme | ⏳ |
+| 4 | Automatisierung (n8n-Workflow) | ✅ |
+| 5 | Claude als CEO/Connector | ✅ |
+| 6 | Interface: Cockpit + Stimme | 🔧 in Arbeit |
 | 7 | Kontrolliertes Selbst-Update | ⏳ |
 
 Details & Protokoll: `docs/MASTERPLAN.md`, `docs/PHASEN.md`, `docs/FORTSCHRITT.md`.
