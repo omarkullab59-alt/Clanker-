@@ -56,6 +56,12 @@ ohne Dienste zu starten oder Secrets anzulegen. Das Skript benötigt `sudo`.
 `make test`, `make lint` und `make preflight` führen lokale Prüfungen aus; Preflight startet keine Dienste
 und prüft unter anderem Secrets nur auf Vorhandensein, niemals durch Ausgabe ihrer Werte.
 Preflight benötigt Python 3, Ruby (YAML-Prüfung) und Docker Compose; `scripts/install.sh` installiert Python 3 und Ruby mit.
+`scripts/bootstrap.sh --check` prüft Voraussetzungen, ohne zu installieren oder Dienste zu starten;
+`scripts/bootstrap.sh` installiert fehlende Werkzeuge, prüft erneut und startet LiteLLM+n8n.
+`scripts/openclaw_config.py` schreibt eine OpenClaw-Konfiguration mit Env-SecretRef; vor dem Gateway-Start
+muss `LITELLM_MASTER_KEY` in dessen Prozessumgebung verfügbar sein.
+`scripts/backup.sh [zielordner]` sichert Workflows und lokalen Gedächtnisbaum/SQLite-Dateien.
+`scripts/restore.sh <backup> --dry-run` zeigt eine Wiederherstellung an; tatsächliches Ersetzen verlangt `--force`.
 
 ## Ordnerstruktur
 ```

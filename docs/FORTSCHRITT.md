@@ -46,3 +46,14 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - Offline-Stub für UTF-8-Text/Markdown und Hinweise für fehlende Docling-/Tesseract-Backends ergänzt.
 - Optionale Pakete nur in `requirements-optional.txt` dokumentiert; Installer enthält ausschließlich auskommentierte manuelle Befehle.
 - WEITER HIER: Dokument-Stub-Tests und Offline-/CI-Prüfungen ausführen.
+
+## Offline-Erweiterung – 2026-12-14
+- OpenClaw-Konfigurationsgenerator ergänzt. Er liest `.env`/Umgebung, schreibt eine Env-SecretRef statt des Key-Klartexts und verweigert ohne `--force` das Überschreiben.
+- StudyPilot-Pipeline ergänzt: Schutzfilter vor Dokumentzugriff, offline austauschbarer Summarizer-Stub, Zitatstatus („unbestätigt“) und TSV-Karteikarten.
+- Drei generische Prompt-Vorlagen, ein inaktives manuelles n8n-Workflow-Gerüst und ein Mermaid-Architekturdiagramm ergänzt.
+- Backup/Restore für Workflows und lokalen Memory-Baum/SQLite ergänzt. Restore unterstützt `--dry-run`; ersetzende Aktionen erfordern `--force`. Backup-Ziele werden ignoriert.
+- Bootstrap mit `--check`, Werkzeugprüfung, Preflight, Compose-Start und lokalen HTTP-Erreichbarkeitstests ergänzt. Bereits laufende Compose-Dienste werden bei der Portprüfung berücksichtigt.
+- Keine Installation, kein Containerstart, kein Anbieter-Netz und keine echten Backup-/Restore-Aktionen wurden in dieser Offline-Arbeit ausgeführt.
+- Auf dem Server später: `.env` sicher ausfüllen, `scripts/bootstrap.sh --check` ausführen und nach Prüfung bewusst `scripts/bootstrap.sh` starten. Für OpenClaw `LITELLM_MASTER_KEY` in die Gateway-Prozessumgebung exportieren; Konfigurationsdatei enthält nur eine Env-Referenz. Prompt-/Workflow-Vorlagen bei Bedarf manuell prüfen und importieren; Restore erst nach `--dry-run` mit `--force`.
+- 55 Offline-Tests bestanden; `bash -n` und JSON-Validierung erfolgreich. Ruff ist lokal nicht installiert und wurde nicht nachinstalliert; CI muss den vorhandenen Ruff-Job noch bestätigen.
+- WEITER HIER: CI-Ergebnis prüfen; Web-Chat-/Provider-Meilenstein bleibt wegen der bestehenden DNS-/Gateway-Blocker offen.
