@@ -20,6 +20,9 @@ else
   fi
 
   for port in 4000 5678; do
+    if [[ ",${PREFLIGHT_SKIP_PORTS:-}," == *",$port,"* ]]; then
+      continue
+    fi
     if ! occupied_port="$(python3 scripts/preflight_checks.py port "$port" 2>/dev/null)"; then
       errors+=("Port $port ist belegt")
     fi
