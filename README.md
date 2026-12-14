@@ -20,6 +20,17 @@ nichts über ein einzelnes Anwendungsfeld. Fachliches steckt in den Modulen.
 OpenClaw ist der **eine** Motor. OpenJarvis (Apache-2.0) bleibt Rückfall. Ultron ist eine Schicht für später.
 Der Kern ist anwendungsneutral – jedes Fachgebiet kommt als eigenes Modul dazu.
 
+```mermaid
+flowchart TB
+    Claude["Claude (CEO / Qualität)"] -. prüft & leitet .-> OpenClaw
+    OpenClaw["OpenClaw<br/>Agent & Skills"] --> LiteLLM["LiteLLM<br/>Anbieter-Router"]
+    LiteLLM --> Cloud["Freie Cloud-Anbieter"]
+    LiteLLM -. optional .-> Ollama["Ollama<br/>lokale Modelle"]
+    OpenClaw --> N8N["n8n<br/>Automatisierung"]
+    OpenClaw --> Modules["Module<br/>StudyPilot, weitere Skills"]
+    N8N --> Modules
+```
+
 ## Module (auf dem Kern)
 Fachliches kommt als Modul dazu (OpenClaw-Skill unter `skills/`). **Private oder persönliche Module** gehören in ein
 eigenes, privates Repo und werden lokal eingehängt – **nicht** in dieses öffentliche Repo. Siehe `docs/MODULE.md`.

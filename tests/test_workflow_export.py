@@ -3,6 +3,7 @@ from pathlib import Path
 
 
 WORKFLOW = Path(__file__).parents[1] / "workflows/clanker-smoke-test.json"
+WEEKLY_TEMPLATE = Path(__file__).parents[1] / "workflows/weekly-update-template.json"
 
 
 def test_smoke_workflow_is_valid_json():
@@ -21,3 +22,22 @@ def test_smoke_workflow_has_manual_trigger_and_timestamp():
     assert "n8n-nodes-base.code" in node_types
     assert "Set Result" in node_names
     assert "Add Timestamp" in node_names
+
+
+def test_weekly_template_is_inactive_manual_workflow():
+    workflow = json.loads(WEEKLY_TEMPLATE.read_text(encoding="utf-8"))
+    node_types = {node["type"] for node in workflow["nodes"]}
+    node_names = {node["name"] for node in workflow["nodes"]}
+
+    assert workflow["active"] is False
+    assert "n8n-nodes-base.manualTrigger" in node_types
+    assert {"Neue Dateien", "Zusammenfassen", "Karten"} <= node_names
+
+
+def test_weekly_template_connects_placeholder_steps_in_order():
+    workflow = json.loads(WEEKLY_TEMPLATE.read_text(encoding="utf-8"))
+    connections = workflow["connections"]
+
+    assert connections["Manuell starten"]["main"][0][0]["node"] == "Neue Dateien"
+    assert connections["Neue Dateien"]["main"][0][0]["node"] == "Zusammenfassen"
+    assert connections["Zusammenfassen"]["main"][0][0]["node"] == "Karten"

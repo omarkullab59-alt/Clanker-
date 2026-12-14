@@ -36,6 +36,18 @@ Abhängigkeit manuell installiert und der Adapter implementiert/getestet wurde;
 die Liste steht in `requirements-optional.txt`. Docling ist für PDF->Markdown,
 Tesseract für OCR vorgesehen. Tests und Standardbetrieb bleiben offline.
 
+## Pipeline und Prompt-Vorlagen
+`skills/studypilot/scripts/pipeline.py` verbindet Schutzfilter, Text-Stub,
+austauschbaren Summarizer, Zitatstatus und Karteikarten. Ergebnisse ohne erkannte
+Zitate werden als „unbestätigt“ markiert; der Standard-Summarizer ist deterministisch
+und offline. Die generischen Vorlagen unter `prompts/` dienen der Zusammenfassung
+mit Quellen (`summary_with_citations.md`), der Abschnitts-Priorisierung
+(`orientation.md`) und dem Vorbereiten von Karteikarten (`flashcards.md`). Sie sind
+Vorlagen, keine automatisch ausgeführten Prompts.
+
+`workflows/weekly-update-template.json` ist ein inaktives, manuell auslösbares
+n8n-Gerüst mit Platzhaltern für neue Dateien, Zusammenfassung und Karten.
+
 ## Beispiel-Struktur
 ```
 skills/<modulname>/

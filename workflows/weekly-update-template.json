@@ -1,0 +1,64 @@
+{
+  "name": "Clanker Weekly Update Template",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "weekly-manual-trigger",
+      "name": "Manuell starten",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { files: [], note: 'Platzhalter: neue Dateien hier bereitstellen.' } }];"
+      },
+      "id": "weekly-new-files",
+      "name": "Neue Dateien",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nreturn [{ json: { ...input, summary: 'Platzhalter: Zusammenfassung hier ergänzen.' } }];"
+      },
+      "id": "weekly-summarize",
+      "name": "Zusammenfassen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nreturn [{ json: { ...input, cards: [], note: 'Platzhalter: Karten hier vorbereiten.' } }];"
+      },
+      "id": "weekly-cards",
+      "name": "Karten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manuell starten": {
+      "main": [[{"node": "Neue Dateien", "type": "main", "index": 0}]]
+    },
+    "Neue Dateien": {
+      "main": [[{"node": "Zusammenfassen", "type": "main", "index": 0}]]
+    },
+    "Zusammenfassen": {
+      "main": [[{"node": "Karten", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "00000000-0000-0000-0000-000000000002",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
