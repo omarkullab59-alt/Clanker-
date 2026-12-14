@@ -1,7 +1,6 @@
 import json
 from pathlib import Path
 
-
 WORKFLOW = Path(__file__).parents[1] / "workflows/clanker-smoke-test.json"
 WEEKLY_TEMPLATE = Path(__file__).parents[1] / "workflows/weekly-update-template.json"
 

@@ -28,6 +28,12 @@ def test_explicit_unavailable_backend_returns_clear_hint(tmp_path):
     )
 
 
+def test_missing_markdown_returns_clear_file_hint(tmp_path):
+    missing = tmp_path / "missing.md"
+
+    assert extract_text(missing) == f"datei nicht gefunden: {missing}"
+
+
 def test_optional_backends_are_listed_without_active_installer_commands():
     repository = Path(__file__).parents[1]
     requirements = (repository / "requirements-optional.txt").read_text(

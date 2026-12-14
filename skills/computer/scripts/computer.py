@@ -3,7 +3,6 @@
 import re
 from collections.abc import Iterable
 
-
 DANGEROUS_PATTERNS = (
     r"\brm\s+-[^\n]*r[^\n]*f\b",
     r"\bmkfs(?:\.\w+)?\b",
@@ -40,8 +39,7 @@ def run_command(
         allowed_commands = [item.strip() for item in allow if isinstance(item, str)]
         permitted = any(
             clean_cmd == item
-            or clean_cmd.startswith(item + " ")
-            or clean_cmd.startswith(item + "\t")
+            or clean_cmd.startswith((item + " ", item + "\t"))
             for item in allowed_commands
             if item
         )

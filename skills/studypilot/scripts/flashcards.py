@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Deterministische, KI-freie Flashcard-Helfer."""
 
+import argparse
 import re
+import sys
 from collections.abc import Iterable
 
 
@@ -35,3 +37,18 @@ def cards_to_tsv(cards: Iterable[tuple[str, str]]) -> str:
         clean_answer = re.sub(r"[\t\r\n]+", " ", answer).strip()
         rows.append(f"{clean_question}\t{clean_answer}")
     return "\n".join(rows)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Erstellt Karteikarten aus Begriff: Erklärung.")
+    parser.add_argument("text", nargs="?", help="Text; wenn leer, wird stdin gelesen")
+    args = parser.parse_args()
+    text = args.text if args.text is not None else sys.stdin.read()
+    sys.stdout.write(cards_to_tsv(text_to_cards(text)))
+    if text:
+        sys.stdout.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
