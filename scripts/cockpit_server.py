@@ -92,6 +92,8 @@ def cockpit_status() -> dict[str, Any]:
         "tasks": {"running": 0, "queued": 0, "done": 0},
         "network": llm_enabled(),
         "web": web_enabled(),
+        "upload": True,
+        "cards": len(load_cards()),
     }
 
 
