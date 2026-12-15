@@ -3,6 +3,17 @@
 Fortlaufendes Protokoll (nur Kern). Jeder Eintrag: Datum – was getan – was als Nächstes.
 Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spezifisches gehört nicht hierher.
 
+## Phase 4 – StudyPilot-Semantische Suche / RAG – 2026-12-15
+- 14:36 – Optionale lokale (`sentence-transformers`) und Gemini-Free-Embedding-Anbieter über
+  `EMBEDDINGS=local|gemini` ergänzt; Gemini nutzt den vorhandenen LiteLLM-Key und einen eigenen
+  Embedding-Alias. SQLite speichert Chunk-Vektoren lokal und erhält Dokument-/Seitenbezüge.
+- Semantische und hybride Suche sind optional; FTS5 bleibt Standard und wird bei nicht verfügbarem
+  Provider mit klarer Meldung als Rückfall genutzt. Keine echten Dokumente oder Modellaufrufe in Tests.
+- 14:43 – 52 StudyPilot-Tests und repository-weites Ruff bestanden; 126 weitere Tests bestanden,
+  wenn Windows-inkompatible Shell-/Portprüfungen ausgeschlossen werden. Gesamtlauf: 129 bestanden,
+  11 Umgebungsfehler (WSL-Bash-RPC und Windows-Porttest).
+- WEITER HIER: Offenen PR und CI prüfen; nicht mergen oder deployen.
+
 ## Phase 3 – StudyPilot-Bibliothek und Volltextsuche – 2026-12-15
 - 14:17 – Lokale SQLite-Bibliothek mit Dokumentmetadaten, vollständiger Analyse, Schlagwörtern/Themen,
   seitenbezogenen Text-Chunks und Analysehistorie ergänzt; gleiche Dokument-ID aktualisiert den Eintrag.

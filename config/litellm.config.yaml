@@ -6,6 +6,11 @@ model_list:
       model: gemini/gemini-flash-latest
       api_key: os.environ/GEMINI_API_KEY
 
+  - model_name: gemini-embedding-free
+    litellm_params:
+      model: gemini/gemini-embedding-001
+      api_key: os.environ/GEMINI_API_KEY
+
   - model_name: groq-free
     litellm_params:
       model: groq/openai/gpt-oss-20b

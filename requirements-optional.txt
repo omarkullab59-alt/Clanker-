@@ -5,6 +5,9 @@ docling
 pypdf
 python-docx
 
+# Optionale lokale semantische Suche (Modell-Cache bleibt in data/)
+sentence-transformers
+
 # OCR: Python-Anbindung und PDF-OCR-Werkzeug (Tesseract-Binary separat installieren)
 pytesseract
 ocrmypdf
