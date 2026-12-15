@@ -3,6 +3,14 @@
 Fortlaufendes Protokoll (nur Kern). Jeder Eintrag: Datum – was getan – was als Nächstes.
 Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spezifisches gehört nicht hierher.
 
+## Phase 3 – StudyPilot-Bibliothek und Volltextsuche – 2026-12-15
+- 14:17 – Lokale SQLite-Bibliothek mit Dokumentmetadaten, vollständiger Analyse, Schlagwörtern/Themen,
+  seitenbezogenen Text-Chunks und Analysehistorie ergänzt; gleiche Dokument-ID aktualisiert den Eintrag.
+- FTS5 durchsucht Titel, Autor:innen, Themen und Seiteninhalt; Treffer enthalten Dokument-ID und Seite.
+  Speicherung erfolgt nur nach expliziter Pipeline-Option; Datenbank liegt unter dem ignorierten `data/`.
+- 14:17 – 46 StudyPilot-Unit-Tests erfolgreich; `ruff check .` sauber; keine echten Dokumentdaten verwendet.
+- WEITER HIER: PR #13 gegen `main` prüfen; nicht mergen oder deployen.
+
 ## Phase 1 – Generische Dokumentverarbeitung – 2026-12-15
 - PDF-Text-/Scan-Erkennung mit OCRmyPDF-Fallback, plus DOCX, Markdown, TXT und Bild-OCR über lazy optionale Backends ergänzt.
 - Seitenbezüge, DOCX-Überschriften/-Tabellen/-Fußnoten und abschnittsweises Chunking ergänzt; unsichere/unerkennbare Inhalte werden markiert, nicht rekonstruiert.
