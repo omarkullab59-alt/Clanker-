@@ -7,7 +7,9 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - PDF-Text-/Scan-Erkennung mit OCRmyPDF-Fallback, plus DOCX, Markdown, TXT und Bild-OCR über lazy optionale Backends ergänzt.
 - Seitenbezüge, DOCX-Überschriften/-Tabellen/-Fußnoten und abschnittsweises Chunking ergänzt; unsichere/unerkennbare Inhalte werden markiert, nicht rekonstruiert.
 - Optionale Pakete nur in `requirements-optional.txt` dokumentiert; keine Backends installiert oder Dateien außerhalb des Repos verarbeitet.
-- WEITER HIER: Dokument-Unit-Tests und Ruff ausführen, anschließend als PR gegen `main` prüfen.
+- 13:53 – 39 Dokument-/Pipeline-/Cockpit-Tests bestanden und Ruff sauber. Gesamtsuite: 112 bestanden, 11 Fehler
+  durch Bash/WSL-RPC und Portprüfung in dieser Windows-Umgebung.
+- WEITER HIER: Feature-Branch `feat/phase1-dokumentenverarbeitung` als PR gegen `main` öffnen; keine Merge-/Deploy-Aktion.
 
 ## Phase 7 – Kontrolliertes Selbst-Update – 2026-12-14
 - 20:17 – Branch direkt von `origin/main` vorbereitet; keine Live-Dienste oder Netzaktionen ausgeführt.
