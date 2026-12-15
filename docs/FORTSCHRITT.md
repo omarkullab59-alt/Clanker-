@@ -3,6 +3,23 @@
 Fortlaufendes Protokoll (nur Kern). Jeder Eintrag: Datum – was getan – was als Nächstes.
 Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spezifisches gehört nicht hierher.
 
+## V1.0-C – Robustheit & Sicherheit – 2026-12-15
+- 15:06 – `/api/upload` akzeptiert serverseitig nur PDF/TXT/Markdown bis 15 MiB und
+  weist falsche Endungen, Base64 und Größen vor Extraktion zurück. `/api/web` prüft
+  Query-Typ, Leerwert und Länge; alle HTTP-Fehler liefern `status` und `message`.
+- LLM-/Web-Aufrufe haben endliche Timeouts und maximal einen Retry bei transienten
+  Fehlern; Cockpit-Client-Reads haben ebenfalls ein Zeitlimit. Fehlerlogs enthalten
+  nur Endpoint und Fehlertyp, keine Schlüssel, Dokumente oder Suchanfragen.
+- Dokument- und Suchinhalte werden als JSON-Daten übergeben und per System-Prompt
+  ausdrücklich als nicht vertrauenswürdige Quellen markiert. `SECURITY.md` bestätigt
+  Loopback-only (`127.0.0.1`) sowie diese Datenbehandlung. Der benannte Masterprompt
+  war im Repository nicht vorhanden; umgesetzt wurden die expliziten Aufgaben und
+  die vorhandenen Repository-/Sicherheitsregeln.
+- 15:07 – Gezielte Cockpit-/StudyPilot-Tests: 44 bestanden; Ruff und `git diff --check`
+  sauber. Gesamtsuite: 142 bestanden, 11 Fehler durch fehlendes WSL-`/bin/bash` bzw.
+  Windows-Portprüfung.
+- WEITER HIER: Feature-Branch als PR gegen `main` öffnen; nicht mergen oder deployen.
+
 ## Phase 4 – StudyPilot-Semantische Suche / RAG – 2026-12-15
 - 14:36 – Optionale lokale (`sentence-transformers`) und Gemini-Free-Embedding-Anbieter über
   `EMBEDDINGS=local|gemini` ergänzt; Gemini nutzt den vorhandenen LiteLLM-Key und einen eigenen
