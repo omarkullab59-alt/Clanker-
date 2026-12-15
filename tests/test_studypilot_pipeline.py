@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
 
+from skills.studypilot.scripts.document import DocumentContent
+
 ROOT = Path(__file__).parents[1]
 PIPELINE = ROOT / "skills/studypilot/scripts/pipeline.py"
 SPEC = importlib.util.spec_from_file_location("studypilot_pipeline", PIPELINE)
@@ -57,6 +59,24 @@ def test_missing_file_is_an_explicit_error(tmp_path):
     assert result["status"] == "error"
     assert "nicht gefunden" in result["message"]
     assert result["cards"] == []
+
+
+def test_pipeline_propagates_document_extraction_errors(tmp_path, monkeypatch):
+    source = tmp_path / "scan.pdf"
+    source.write_bytes(b"not-a-real-pdf")
+    patterns = tmp_path / "patterns.txt"
+    patterns.write_text("", encoding="utf-8")
+    monkeypatch.setattr(
+        MODULE.document,
+        "extract_document",
+        lambda _source: DocumentContent((), ("OCR backend fehlt",), error=True),
+    )
+
+    result = MODULE.run_pipeline(source, patterns)
+
+    assert result["status"] == "error"
+    assert result["message"] == "OCR backend fehlt"
+    assert result["summary"] == ""
 
 
 def test_pipeline_returns_prioritized_sections(tmp_path):

@@ -3,6 +3,12 @@
 Fortlaufendes Protokoll (nur Kern). Jeder Eintrag: Datum – was getan – was als Nächstes.
 Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spezifisches gehört nicht hierher.
 
+## Phase 1 – Generische Dokumentverarbeitung – 2026-12-15
+- PDF-Text-/Scan-Erkennung mit OCRmyPDF-Fallback, plus DOCX, Markdown, TXT und Bild-OCR über lazy optionale Backends ergänzt.
+- Seitenbezüge, DOCX-Überschriften/-Tabellen/-Fußnoten und abschnittsweises Chunking ergänzt; unsichere/unerkennbare Inhalte werden markiert, nicht rekonstruiert.
+- Optionale Pakete nur in `requirements-optional.txt` dokumentiert; keine Backends installiert oder Dateien außerhalb des Repos verarbeitet.
+- WEITER HIER: Dokument-Unit-Tests und Ruff ausführen, anschließend als PR gegen `main` prüfen.
+
 ## Phase 7 – Kontrolliertes Selbst-Update – 2026-12-14
 - 20:17 – Branch direkt von `origin/main` vorbereitet; keine Live-Dienste oder Netzaktionen ausgeführt.
 - Dependabot für wöchentliche GitHub-Actions-Updates mit begrenzter PR-Anzahl ergänzt.
