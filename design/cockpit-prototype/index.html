@@ -440,7 +440,7 @@
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({message:userText})
     }).then(function(r){return r.json();}).then(function(data){
-      addMsg(data.reply || "Keine Antwort erhalten.", "c");
+      addMsg(data.reply || data.message || "Keine Antwort erhalten.", "c");
       logLine(data.status==="ok" ? "Antwort erhalten" : (data.state==="alert" ? "Freigabe-Gate aktiv" : "Antwort: "+(data.status||"?")));
       setState(data.state==="alert" ? "alert" : "idle");
     }).catch(function(){
@@ -507,7 +507,8 @@
     inp.addEventListener("change", function(){
       var f=inp.files && inp.files[0]; if(!f){ return; }
       var MAX=15*1024*1024;
-      if(f.size>MAX){ addMsg("Datei zu groß ("+(f.size/1048576).toFixed(1)+" MB). Bitte unter 15 MB.", "c"); logLine("Upload abgelehnt: zu groß", true); inp.value=""; return; }
+      if(f.size>MAX){ addMsg("Datei zu groß ("+(f.size/1048576).toFixed(1)+" MiB). Bitte unter 15 MiB.", "c"); logLine("Upload abgelehnt: zu groß", true); inp.value=""; return; }
+      if(!/\.(pdf|txt|md)$/i.test(f.name)){ addMsg("Nur PDF-, TXT- und Markdown-Dateien (.pdf, .txt, .md) sind erlaubt.", "c"); logLine("Upload abgelehnt: Dateityp", true); inp.value=""; return; }
       btn.disabled=true; btn.style.opacity="0.5";
       addMsg("📄 "+f.name+" wird gelesen…", "u");
       logLine("Lese Datei: "+f.name); setState("work");
@@ -549,8 +550,8 @@
       fetch("/api/web", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({query:q}) })
         .then(function(r){return r.json();}).then(function(d){
           if(d.status!=="ok"){
-            addMsg("Websuche nicht möglich: "+(d.reply||"Fehler")+".", "c");
-            logLine("Websuche: "+(d.reply||"Fehler"), true); setState("idle"); return;
+            addMsg("Websuche nicht möglich: "+(d.message||d.reply||"Fehler")+".", "c");
+            logLine("Websuche: "+(d.message||d.reply||"Fehler"), true); setState("idle"); return;
           }
           var text=d.reply||"Keine Treffer gefunden.";
           if(d.sources && d.sources.length){
