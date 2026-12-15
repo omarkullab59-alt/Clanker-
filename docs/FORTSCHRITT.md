@@ -11,6 +11,12 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
   durch Bash/WSL-RPC und Portprüfung in dieser Windows-Umgebung.
 - WEITER HIER: Feature-Branch `feat/phase1-dokumentenverarbeitung` als PR gegen `main` öffnen; keine Merge-/Deploy-Aktion.
 
+## Phase 2 – Quellengestützte Literatur-Analyse – 2026-12-15
+- Abschnittsweise JSON-Analyse mit festen zwölf Abschnitten, Zusammenführung, Markdown-Ausgabe und Prüfung von Zitaten, Seitenzahlen und Literaturbelegen ergänzt.
+- Optionale Integration über die bestehende LiteLLM-Anbindung auf `gemini-free`/`groq-free`; Zusammenfassung und Karteikarten bleiben unabhängig nutzbar.
+- 14:10 – 30 gezielte Analyse-/Pipeline-/Cockpit-Tests bestanden, Ruff sauber. Gesamtsuite: 119 bestanden, 11 Fehler durch Bash/WSL-RPC und Portprüfung in dieser Windows-Umgebung.
+- WEITER HIER: PR gegen `main` prüfen; nicht mergen oder deployen.
+
 ## Phase 7 – Kontrolliertes Selbst-Update – 2026-12-14
 - 20:17 – Branch direkt von `origin/main` vorbereitet; keine Live-Dienste oder Netzaktionen ausgeführt.
 - Dependabot für wöchentliche GitHub-Actions-Updates mit begrenzter PR-Anzahl ergänzt.

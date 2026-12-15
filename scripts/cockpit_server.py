@@ -11,6 +11,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -53,10 +54,17 @@ def llm_enabled() -> bool:
     return bool(LLM_KEY)
 
 
-def ask_litellm(message: str, timeout: float = 30.0) -> str:
+def ask_litellm(
+    message: str,
+    timeout: float = 30.0,
+    model: str | None = None,
+) -> str:
     """Leitet die Nachricht an den lokalen LiteLLM-Router weiter und gibt die Antwort zurück."""
     body = json.dumps(
-        {"model": LLM_MODEL, "messages": [{"role": "user", "content": message}]}
+        {
+            "model": model or LLM_MODEL,
+            "messages": [{"role": "user", "content": message}],
+        }
     ).encode("utf-8")
     request = urllib.request.Request(
         f"{LLM_BASE}/chat/completions",
@@ -234,8 +242,15 @@ def cards_to_tsv(cards: list[list[str]]) -> str:
     return "\n".join(c[0] + "\t" + c[1] for c in cards)
 
 
-def process_document(filename: str, data: bytes, max_chars: int = 12000) -> dict[str, Any]:
-    """Prüft, extrahiert und fasst ein hochgeladenes Dokument zusammen (StudyPilot-Tool)."""
+def process_document(
+    filename: str,
+    data: bytes,
+    max_chars: int = 12000,
+    full_analysis: bool = False,
+    analysis_model: str = "gemini-free",
+    analysis_llm: Callable[[str], str] | None = None,
+) -> dict[str, Any]:
+    """Prüft, extrahiert, fasst zusammen und analysiert optional lokal."""
     document, flashcards, guard = _studypilot()
     safe_name = Path(filename).name or "upload"
 
@@ -249,9 +264,13 @@ def process_document(filename: str, data: bytes, max_chars: int = 12000) -> dict
     suffix = Path(safe_name).suffix.casefold() or ".bin"
     tmp_path = None
     try:
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-            tmp.write(data)
+        with tempfile.NamedTemporaryFile(
+            suffix=suffix,
+            delete=False,
+            dir=ROOT,
+        ) as tmp:
             tmp_path = Path(tmp.name)
+            tmp.write(data)
         extracted = document.extract_document(tmp_path)
         text = extracted.text
     finally:
@@ -272,7 +291,7 @@ def process_document(filename: str, data: bytes, max_chars: int = 12000) -> dict
     summary = summarize_document(text[:max_chars])
     cards = flashcards.text_to_cards(summary)
     add_cards(cards)
-    return {
+    result: dict[str, Any] = {
         "status": "ok",
         "filename": safe_name,
         "chars": len(text),
@@ -281,6 +300,25 @@ def process_document(filename: str, data: bytes, max_chars: int = 12000) -> dict
         "cards": cards,
         "cards_tsv": flashcards.cards_to_tsv(cards),
     }
+    if full_analysis:
+        from skills.studypilot.scripts import pipeline
+
+        try:
+            analysis_result = pipeline.analyze_extracted_document(
+                extracted,
+                llm_call=analysis_llm,
+                model=analysis_model,
+            )
+        except pipeline.analysis.AnalysisError as exc:
+            result["analysis_status"] = "error"
+            result["analysis_error"] = str(exc)
+        else:
+            result["analysis_status"] = "ok"
+            result["analysis"] = analysis_result
+            result["analysis_markdown"] = pipeline.analysis.to_markdown(
+                analysis_result
+            )
+    return result
 
 
 class CockpitHandler(BaseHTTPRequestHandler):
@@ -361,7 +399,21 @@ class CockpitHandler(BaseHTTPRequestHandler):
             if len(data) > MAX_UPLOAD_BYTES:
                 self.send_json(400, {"status": "error", "message": "Datei zu groß (max. 20 MB)."})
                 return
-            result = process_document(name, data)
+            full_analysis = payload.get("full_analysis", False)
+            if not isinstance(full_analysis, bool):
+                self.send_json(
+                    400,
+                    {
+                        "status": "invalid",
+                        "message": "full_analysis muss ein Boolean sein.",
+                    },
+                )
+                return
+            result = process_document(
+                name,
+                data,
+                full_analysis=full_analysis,
+            )
             self.send_json(200 if result["status"] == "ok" else 400, result)
             return
         if path == "/api/web":

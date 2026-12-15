@@ -45,7 +45,11 @@ installiert. Tests und Standardbetrieb bleiben offline.
 `skills/studypilot/scripts/pipeline.py` verbindet Schutzfilter, Text-Stub,
 austauschbaren Summarizer, Zitatstatus und Karteikarten. Ergebnisse ohne erkannte
 Zitate werden als „unbestätigt“ markiert; der Standard-Summarizer ist deterministisch
-und offline. Die generischen Vorlagen unter `prompts/` dienen der Zusammenfassung
+und offline. Die optionale `analysis.py` verarbeitet page-aware Chunks in zwölf
+festen Abschnitten, liefert JSON und Markdown und prüft Zitatwortlaut sowie
+Seiten-/Literaturbezüge. Dafür wird ausschließlich die vorhandene LiteLLM-Anbindung
+mit `gemini-free` oder `groq-free` verwendet; diese Funktion muss ausdrücklich
+angefordert werden. Die generischen Vorlagen unter `prompts/` dienen der Zusammenfassung
 mit Quellen (`summary_with_citations.md`), der Abschnitts-Priorisierung
 (`orientation.md`) und dem Vorbereiten von Karteikarten (`flashcards.md`). Sie sind
 Vorlagen, keine automatisch ausgeführten Prompts.
