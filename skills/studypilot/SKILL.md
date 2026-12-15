@@ -28,7 +28,14 @@ Schutzmuster bleiben außerhalb des öffentlichen Repos.
   gespeichert, aufgelistet, abgerufen und mit FTS5 durchsucht werden; Treffer enthalten Dokument-ID
   und extrahierte Seite. Die Datenbank ist git-ignoriert.
 - Schlagwörter und Themen werden aus den optional vorhandenen Analysefeldern übernommen oder beim
-  Speichern explizit übergeben. Semantische Suche ist nicht Teil dieses Moduls.
+  Speichern explizit übergeben. Optionale semantische/hybride Suche indexiert Chunks in derselben
+  lokalen SQLite-Datenbank und liefert ebenfalls Dokument-ID und Seite. FTS5 bleibt Standard und
+  Rückfall, wenn der gewählte Embedding-Anbieter nicht verfügbar ist.
+- `EMBEDDINGS=local` nutzt optional `sentence-transformers` und cached das Modell in `data/`;
+  `EMBEDDINGS=gemini` nutzt den Gemini-Free-Embedding-Alias über den bestehenden LiteLLM-Router.
+  Im lokalen Modus bleiben Dokumenttexte auf dem PC (der Modell-Download liegt beim ersten Start
+  ebenfalls unter `data/`); Gemini-Modus überträgt Chunks und Suchanfragen an Gemini über LiteLLM.
+  Es gibt keinen kostenpflichtigen Anbieter und keine verpflichtende ML-Abhängigkeit.
 - Die Analyse nutzt ausschließlich die vorhandene LiteLLM-Anbindung mit `gemini-free` oder
   `groq-free`; ohne Key bleibt die Offline-Pipeline verfügbar.
 
@@ -61,6 +68,12 @@ python3 skills/studypilot/scripts/pipeline.py \
   --full-analysis --store-analysis --document-id beispiel-1 \
   --keywords verwaltung --topics "Öffentliche Dienste"
 
+# Bibliothek optional semantisch oder hybrid durchsuchen (FTS5 bleibt Standard)
+python3 skills/studypilot/scripts/pipeline.py --search-library "öffentliche Dienste" \
+  --search-mode semantic
+python3 skills/studypilot/scripts/pipeline.py --search-library "öffentliche Dienste" \
+  --search-mode hybrid
+
 # Karteikarten aus stdin
 printf "Demokratie: Herrschaft des Volkes\n" | \
   python3 skills/studypilot/scripts/flashcards.py
@@ -88,7 +101,8 @@ printf "Demokratie: Herrschaft des Volkes\n" | \
   keine Quizantworten übermitteln und keine Abgaben erstellen.
 - **Keine Kosten:** Der Standard-Summarizer bleibt deterministisch/offline. Die optionale Analyse ist auf die
   vorhandenen kostenlosen LiteLLM-Aliase begrenzt; Schlüssel werden ausschließlich aus der Umgebung gelesen.
-- **Gateway:** OpenClaw bleibt an `127.0.0.1`; StudyPilot öffnet keine Ports und führt keine Netzanfragen aus.
+- **Gateway:** OpenClaw bleibt an `127.0.0.1`; StudyPilot öffnet keine Ports. Nur Gemini-Embedding-Modus
+  ruft den konfigurierten LiteLLM-Endpunkt auf Loopback auf; lokale Embeddings bleiben offline.
 
 ## Verbindlicher Ablauf
 1. Dateipfad gegen die Musterliste prüfen; bei Treffer `status: blocked` zurückgeben und abbrechen.

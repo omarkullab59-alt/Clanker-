@@ -14,6 +14,7 @@ try:
         flashcards,
         library,
         orientation,
+        semantic_search,
         studypilot_guard,
     )
 except ModuleNotFoundError:
@@ -26,6 +27,7 @@ except ModuleNotFoundError:
         flashcards,
         library,
         orientation,
+        semantic_search,
         studypilot_guard,
     )
 
@@ -74,6 +76,25 @@ def search_library(
         query,
         limit=limit,
         database_path=library_path,
+    )
+
+
+def search_library_with_status(
+    query: str,
+    mode: str = "fulltext",
+    limit: int = 20,
+    library_path: str | Path | None = None,
+    provider: str | None = None,
+    embedder: semantic_search.Embedder | None = None,
+) -> dict[str, object]:
+    """Search the library with optional semantic/hybrid mode and FTS fallback."""
+    return semantic_search.search(
+        query,
+        mode=mode,
+        limit=limit,
+        database_path=library_path,
+        provider=provider,
+        embedder=embedder,
     )
 
 
@@ -229,7 +250,30 @@ def main() -> int:
     )
     parser.add_argument("--keywords", nargs="*", default=[])
     parser.add_argument("--topics", nargs="*", default=[])
+    parser.add_argument(
+        "--search-library",
+        metavar="QUERY",
+        help="Durchsucht die lokale Bibliothek statt ein Dokument zu verarbeiten.",
+    )
+    parser.add_argument(
+        "--search-mode",
+        choices=("fulltext", "semantic", "hybrid"),
+        default="fulltext",
+        help="Suchmodus; standardmäßig bleibt die FTS5-Volltextsuche aktiv.",
+    )
     args = parser.parse_args()
+
+    if args.search_library is not None:
+        print(
+            json.dumps(
+                search_library_with_status(
+                    args.search_library,
+                    mode=args.search_mode,
+                ),
+                ensure_ascii=False,
+            )
+        )
+        return 0
 
     result = run_pipeline(
         args.path,

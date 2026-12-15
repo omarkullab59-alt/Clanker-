@@ -64,6 +64,17 @@ def _connect(database_path: str | Path | None) -> sqlite3.Connection:
             text TEXT NOT NULL,
             UNIQUE(document_id, chunk_index)
         );
+        CREATE TABLE IF NOT EXISTS document_embeddings (
+            provider TEXT NOT NULL,
+            model TEXT NOT NULL,
+            document_id TEXT NOT NULL,
+            chunk_index INTEGER NOT NULL,
+            vector_json TEXT NOT NULL,
+            PRIMARY KEY(provider, model, document_id, chunk_index),
+            FOREIGN KEY(document_id, chunk_index)
+                REFERENCES document_chunks(document_id, chunk_index)
+                ON DELETE CASCADE
+        );
         CREATE TABLE IF NOT EXISTS analysis_history (
             history_id INTEGER PRIMARY KEY,
             document_id TEXT NOT NULL REFERENCES documents(document_id)
