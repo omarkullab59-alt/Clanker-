@@ -9,7 +9,7 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - FTS5 durchsucht Titel, Autor:innen, Themen und Seiteninhalt; Treffer enthalten Dokument-ID und Seite.
   Speicherung erfolgt nur nach expliziter Pipeline-Option; Datenbank liegt unter dem ignorierten `data/`.
 - 14:17 – 46 StudyPilot-Unit-Tests erfolgreich; `ruff check .` sauber; keine echten Dokumentdaten verwendet.
-- WEITER HIER: Änderungen committen und PR gegen `main` öffnen; nicht mergen oder deployen.
+- WEITER HIER: PR #13 gegen `main` prüfen; nicht mergen oder deployen.
 
 ## Phase 1 – Generische Dokumentverarbeitung – 2026-12-15
 - PDF-Text-/Scan-Erkennung mit OCRmyPDF-Fallback, plus DOCX, Markdown, TXT und Bild-OCR über lazy optionale Backends ergänzt.
