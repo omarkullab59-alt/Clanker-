@@ -9,6 +9,7 @@ from pathlib import Path
 
 try:
     from skills.studypilot.scripts import (
+        analysis,
         document,
         flashcards,
         orientation,
@@ -19,6 +20,7 @@ except ModuleNotFoundError:
     if str(REPOSITORY_ROOT) not in sys.path:
         sys.path.insert(0, str(REPOSITORY_ROOT))
     from skills.studypilot.scripts import (
+        analysis,
         document,
         flashcards,
         orientation,
@@ -26,6 +28,7 @@ except ModuleNotFoundError:
     )
 
 Summarizer = Callable[[str], str]
+AnalysisLLM = Callable[[str], str]
 
 
 def stub_summarizer(text: str) -> str:
@@ -34,11 +37,23 @@ def stub_summarizer(text: str) -> str:
     return text
 
 
+def analyze_extracted_document(
+    extracted: document.DocumentContent,
+    llm_call: AnalysisLLM | None = None,
+    model: str = "gemini-free",
+) -> dict[str, object]:
+    """Run the optional source-grounded analysis on already extracted pages."""
+    return analysis.analyze_document(extracted, llm_call=llm_call, model=model)
+
+
 def run_pipeline(
     path: str | Path,
     patterns_file: str | Path | Iterable[str | Path] | None = None,
     summarizer: Summarizer = stub_summarizer,
     importance_hints: Iterable[str] = (),
+    full_analysis: bool = False,
+    analysis_model: str = "gemini-free",
+    analysis_llm: AnalysisLLM | None = None,
 ) -> dict[str, object]:
     """Prüft eine Datei, extrahiert Text und erstellt Lernkarten."""
     source = Path(path)
@@ -99,7 +114,7 @@ def run_pipeline(
         for line in summary.splitlines()
         if line.strip()
     ]
-    return {
+    result: dict[str, object] = {
         "status": "ok",
         "message": "",
         "source": str(source),
@@ -112,6 +127,21 @@ def run_pipeline(
             importance_hints,
         ),
     }
+    if full_analysis:
+        try:
+            analysis_result = analyze_extracted_document(
+                extracted,
+                llm_call=analysis_llm,
+                model=analysis_model,
+            )
+        except analysis.AnalysisError as exc:
+            result["analysis_status"] = "error"
+            result["analysis_error"] = str(exc)
+        else:
+            result["analysis_status"] = "ok"
+            result["analysis"] = analysis_result
+            result["analysis_markdown"] = analysis.to_markdown(analysis_result)
+    return result
 
 
 def main() -> int:
@@ -132,12 +162,24 @@ def main() -> int:
         ],
     )
     parser.add_argument("--hints", nargs="*", default=[])
+    parser.add_argument(
+        "--full-analysis",
+        action="store_true",
+        help="Erstellt zusätzlich eine quellengestützte Literatur-Analyse.",
+    )
+    parser.add_argument(
+        "--analysis-model",
+        choices=sorted(analysis.ALLOWED_MODELS),
+        default="gemini-free",
+    )
     args = parser.parse_args()
 
     result = run_pipeline(
         args.path,
         args.patterns,
         importance_hints=args.hints,
+        full_analysis=args.full_analysis,
+        analysis_model=args.analysis_model,
     )
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result["status"] == "ok" else 1

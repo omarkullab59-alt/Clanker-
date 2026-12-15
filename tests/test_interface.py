@@ -134,12 +134,57 @@ def test_process_document_summarizes_text(monkeypatch):
     assert "Demokratie" in result["cards_tsv"]
 
 
-def test_process_document_reports_unsupported_without_crash(tmp_path, monkeypatch):
+def test_process_document_can_add_full_analysis_without_changing_cards(
+    tmp_path,
+    monkeypatch,
+):
     original_named_temporary_file = cockpit_server.tempfile.NamedTemporaryFile
+
+    def project_temp_file(**kwargs):
+        kwargs["dir"] = tmp_path
+        return original_named_temporary_file(**kwargs)
+
     monkeypatch.setattr(
         cockpit_server.tempfile,
         "NamedTemporaryFile",
-        lambda **kwargs: original_named_temporary_file(dir=tmp_path, **kwargs),
+        project_temp_file,
+    )
+    monkeypatch.setattr(cockpit_server, "summarize_document", lambda _text: "Begriff: Erklärung")
+    from skills.studypilot.scripts import pipeline
+
+    monkeypatch.setattr(
+        pipeline,
+        "analyze_extracted_document",
+        lambda _document, llm_call=None, model="gemini-free": {
+            "overall_conclusion": "Beispiel-Fazit."
+        },
+    )
+    monkeypatch.setattr(pipeline.analysis, "to_markdown", lambda _result: "# Analyse")
+
+    result = cockpit_server.process_document(
+        "example.txt",
+        b"Beispielinhalt.",
+        full_analysis=True,
+        analysis_llm=lambda _prompt: "mock",
+    )
+
+    assert result["status"] == "ok"
+    assert result["cards"] == [("Was bedeutet Begriff?", "Erklärung")]
+    assert result["analysis_status"] == "ok"
+    assert result["analysis"]["overall_conclusion"] == "Beispiel-Fazit."
+
+
+def test_process_document_reports_unsupported_without_crash(tmp_path, monkeypatch):
+    original_named_temporary_file = cockpit_server.tempfile.NamedTemporaryFile
+
+    def project_temp_file(**kwargs):
+        kwargs["dir"] = tmp_path
+        return original_named_temporary_file(**kwargs)
+
+    monkeypatch.setattr(
+        cockpit_server.tempfile,
+        "NamedTemporaryFile",
+        project_temp_file,
     )
 
     result = cockpit_server.process_document("scan.png", b"\x89PNG")

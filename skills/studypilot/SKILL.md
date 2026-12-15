@@ -1,8 +1,8 @@
 ---
 name: studypilot
 description: >
-  Generisches, KI-freies Beispiel-Modul für Offline-Orientierung, Dokumentprüfung,
-  Zitatstatus und Karteikarten. Verwendet ausschließlich generische Dateien unter examples/.
+  Generisches StudyPilot-Beispiel für Offline-Dokumentverarbeitung und optionale,
+  quellengestützte Literatur-Analyse. Verwendet ausschließlich generische Dateien unter examples/.
 version: 0.2.0
 ---
 
@@ -21,7 +21,11 @@ Schutzmuster bleiben außerhalb des öffentlichen Repos.
 - Die Pipeline extrahiert Text, wendet einen austauschbaren Summarizer an und erstellt Karteikarten.
 - Jede Zusammenfassung erhält einen Zitatstatus: `zitat_vorhanden` oder `unbestätigt`.
 - Abschnitte können deterministisch nach Wichtigkeits-Hinweisen priorisiert werden.
-- Alle Standardfunktionen laufen ohne Anbieter-Key, externe API oder bezahltes Modell.
+- Die optionale Literatur-Analyse erzeugt zwölf fest geordnete Abschnitte als JSON und Markdown.
+- Zitate, Seitenangaben und Literaturbelege werden mit dem extrahierten Quelltext abgeglichen;
+  nicht bestätigte Stellen bleiben als `unsicher` markiert.
+- Die Analyse nutzt ausschließlich die vorhandene LiteLLM-Anbindung mit `gemini-free` oder
+  `groq-free`; ohne Key bleibt die Offline-Pipeline verfügbar.
 
 ## Skript-Aufrufe
 
@@ -41,6 +45,11 @@ python3 skills/studypilot/scripts/pipeline.py \
   --patterns skills/studypilot/config/protected_patterns.example.txt \
   --hints prüfung verwaltung
 
+# Optionale quellengestützte Analyse (LiteLLM-Key muss bereits in der Umgebung liegen)
+python3 skills/studypilot/scripts/pipeline.py \
+  skills/studypilot/examples/sample_lecture.md \
+  --full-analysis --analysis-model gemini-free
+
 # Karteikarten aus stdin
 printf "Demokratie: Herrschaft des Volkes\n" | \
   python3 skills/studypilot/scripts/flashcards.py
@@ -58,8 +67,16 @@ printf "Demokratie: Herrschaft des Volkes\n" | \
 - **Keine Bewertung oder Abgabe:** Keine Note, keine Lösung bewerteter Aufgaben und kein automatisiertes Versenden.
 - **Beispieldaten:** Nur `examples/` verwenden. Private Muster oder Inhalte dürfen nicht in `SKILL.md`,
   Skripte, Tests oder Fortschrittsdateien gelangen.
-- **Keine Kosten:** Der Standard-Summarizer ist deterministisch/offline. Ein anderer Summarizer darf erst nach
-  ausdrücklicher Freigabe ergänzt werden und darf keine Schlüssel oder privaten Daten verarbeiten.
+- **Analyse nur auf ausdrückliche Anforderung:** Das optionale Analyse-Feature sendet Dokumenttext über den
+  vorhandenen LiteLLM-Router an `gemini-free` oder `groq-free`. Es verwendet keine neuen Anbieter, Schlüssel
+  oder kostenpflichtigen Modelle. Ohne aktivierten Router wird eine klare Fehlermeldung geliefert.
+- **Quelltreue:** Die Analyse darf keine Fakten, Quellen, Zitate oder Seitenzahlen ergänzen. Zitate müssen
+  wortgetreu im extrahierten Text stehen; Seiten und Literaturbelege werden separat geprüft. Unbestätigtes
+  bleibt als `unsicher` sichtbar. Autor:innenposition und eigene Einschätzung werden getrennt.
+- **Akademische Integrität:** Nur analysieren und beim Lernen vorbereiten. Keine bewerteten Aufgaben lösen,
+  keine Quizantworten übermitteln und keine Abgaben erstellen.
+- **Keine Kosten:** Der Standard-Summarizer bleibt deterministisch/offline. Die optionale Analyse ist auf die
+  vorhandenen kostenlosen LiteLLM-Aliase begrenzt; Schlüssel werden ausschließlich aus der Umgebung gelesen.
 - **Gateway:** OpenClaw bleibt an `127.0.0.1`; StudyPilot öffnet keine Ports und führt keine Netzanfragen aus.
 
 ## Verbindlicher Ablauf
@@ -69,4 +86,6 @@ printf "Demokratie: Herrschaft des Volkes\n" | \
 3. Zusammenfassung über den austauschbaren Summarizer erzeugen.
 4. Zitatstatus bestimmen und Karteikarten erzeugen.
 5. Optional Abschnitte mit `orientation.prioritize_sections(...)` priorisieren.
-6. Nur eine ausdrücklich bestätigte Ausgabe weitergeben; unbestätigte Ergebnisse kennzeichnen.
+6. Nur auf ausdrückliche Anforderung die Literatur-Analyse auf page-aware Chunks ausführen; Ergebnisse,
+   Zitate und Literaturbelege prüfen und Nicht-Verifizierbares markieren.
+7. Nur eine ausdrücklich bestätigte Ausgabe weitergeben; unbestätigte Ergebnisse kennzeichnen.

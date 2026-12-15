@@ -93,3 +93,38 @@ def test_pipeline_returns_prioritized_sections(tmp_path):
     assert result["prioritized_sections"][0] == (
         "Prüfungsrelevant: Verwaltungsreform"
     )
+
+
+def test_full_analysis_is_optional_and_preserves_summary_and_cards(
+    tmp_path,
+    monkeypatch,
+):
+    source = tmp_path / "demo.md"
+    source.write_text("Verwaltung: Öffentliche Aufgaben\n", encoding="utf-8")
+    patterns = tmp_path / "patterns.txt"
+    patterns.write_text("", encoding="utf-8")
+    monkeypatch.setattr(
+        MODULE,
+        "analyze_extracted_document",
+        lambda _document, llm_call=None, model="gemini-free": {
+            "overall_conclusion": "Beispiel-Fazit."
+        },
+    )
+    monkeypatch.setattr(
+        MODULE.analysis,
+        "to_markdown",
+        lambda _result: "# Analyse",
+    )
+
+    result = MODULE.run_pipeline(
+        source,
+        patterns,
+        full_analysis=True,
+        analysis_llm=lambda _prompt: "mock",
+    )
+
+    assert result["status"] == "ok"
+    assert result["summary"] == "Verwaltung: Öffentliche Aufgaben\n"
+    assert result["cards"]
+    assert result["analysis_status"] == "ok"
+    assert result["analysis_markdown"] == "# Analyse"
