@@ -56,10 +56,18 @@ installieren; `scripts/bootstrap.sh` installiert Fehlendes und startet LiteLLM+n
 niemals Secret-Werte aus). Backup/Restore: `scripts/backup.sh [ziel]`, `scripts/restore.sh <backup> --dry-run`
 (Ersetzen erst mit `--force`).
 
-## Oberfläche: Cockpit & Stimme (in Arbeit)
-Ein eigenes, dunkles Sci-Fi-Kommando-Cockpit (Web, iPad/Handy-tauglich) zeigt Live-Status, Chat und ein Aktivitäts-Log
-mit Zustands-Farblogik. Eine optische Vorlage liegt unter `design/cockpit-prototype/`. Dazu eine lokale Sprach-Pipeline
-(Weckwort → Whisper → LLM → Piper). Eigenes Design, bewusst **kein** Nachbau fremder Marken.
+Das **Cockpit** startest du mit `python3 scripts/cockpit_server.py --port 18790` (bindet nur an `127.0.0.1`);
+für Dauerbetrieb (systemd), privaten Zugriff per Tailscale, Datenbank, Backups und optionales Auto-Update siehe
+**`docs/DEPLOY.md`**.
+
+## Oberfläche: Cockpit
+Ein eigenes, redaktionelles Web-Cockpit (iPad-/Handy-tauglich) mit lebendigem Neuron-Kern, großem zentralem Chat,
+Live-Status und Aktivitäts-Log. Es ist **funktional (V1.0)**: echter Chat über den freien Anbieter-Router,
+Dokumenten-Upload → Zusammenfassung/Karteikarten, Internet-Suche (Brave, optional), Lernmodus und Anki-Export – mit
+Freigabe-Gate für alles Unumkehrbare. Es zeigt **nur echte Werte** (keine simulierten Daten) und bindet ausschließlich
+an `127.0.0.1`. Start & Betrieb: **`docs/DEPLOY.md`**. Datei unter `design/cockpit-prototype/index.html`.
+Eigenes Design, bewusst **kein** Nachbau fremder Marken. Eine lokale Sprach-Pipeline (Weckwort → Whisper → LLM → Piper)
+ist als nächster Ausbau vorgesehen.
 
 ## Module
 Fachliches kommt als Modul (OpenClaw-Skill unter `skills/`). Als Vorlage dient das neutrale Beispiel
@@ -87,6 +95,9 @@ werden lokal eingehängt – **nicht** in dieses öffentliche Repo. Details: `do
 | 5 | Claude als CEO/Connector | ✅ |
 | 6 | Interface: Cockpit + Stimme | ✅ |
 | 7 | Kontrolliertes Selbst-Update | 🔧 in Arbeit |
+
+Das **Cockpit** ist als nutzbare **V1.0** umgesetzt: echte Funktionen (Chat, Upload→Analyse/Karten, Websuche, Lernmodus,
+Anki-Export), keine simulierten Daten, serverseitige Validierung und Freigabe-Gate. Aufsetzen & Betrieb: `docs/DEPLOY.md`.
 
 Details & Protokoll: `docs/MASTERPLAN.md`, `docs/PHASEN.md`, `docs/FORTSCHRITT.md`.
 
