@@ -527,6 +527,9 @@
     btn.addEventListener("click", function(){ inp.click(); });
     inp.addEventListener("change", function(){
       var f=inp.files && inp.files[0]; if(!f){ return; }
+      var MAX=15*1024*1024;
+      if(f.size>MAX){ addMsg("Datei zu groß ("+(f.size/1048576).toFixed(1)+" MB). Bitte unter 15 MB.", "c"); logLine("Upload abgelehnt: zu groß", true); inp.value=""; return; }
+      btn.disabled=true; btn.style.opacity="0.5";
       addMsg("📄 "+f.name+" wird gelesen…", "u");
       logLine("Lese Datei: "+f.name); setState("work");
       var reader=new FileReader();
@@ -547,7 +550,7 @@
         }).catch(function(){
           addMsg("Upload fehlgeschlagen (Dienst nicht erreichbar).", "c");
           setState("idle");
-        }).finally(function(){ inp.value=""; });
+        }).finally(function(){ inp.value=""; btn.disabled=false; btn.style.opacity=""; });
       };
       reader.readAsDataURL(f);
     });
@@ -557,20 +560,27 @@
   (function setupWeb(){
     var btn=document.getElementById("webbtn"), inp=document.getElementById("chatin");
     if(!btn||!inp){ return; }
+    var busyWeb=false;
     btn.addEventListener("click", function(){
-      var q=(inp.value||"").trim(); if(!q){ return; } inp.value="";
+      if(busyWeb){ return; }
+      var q=(inp.value||"").trim();
+      if(!q){ logLine("Web-Suche: bitte zuerst eine Frage eingeben"); inp.focus(); return; }
+      inp.value=""; busyWeb=true; btn.disabled=true; btn.style.opacity="0.5";
       addMsg("🌐 Suche: "+q, "u"); logLine("Web-Suche: "+q); setState("work");
       fetch("/api/web", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({query:q}) })
         .then(function(r){return r.json();}).then(function(d){
-          var text=d.reply||"Keine Antwort.";
+          if(d.status!=="ok"){
+            addMsg("Websuche nicht möglich: "+(d.reply||"Fehler")+".", "c");
+            logLine("Websuche: "+(d.reply||"Fehler"), true); setState("idle"); return;
+          }
+          var text=d.reply||"Keine Treffer gefunden.";
           if(d.sources && d.sources.length){
             text+="\n\nQuellen:";
             d.sources.forEach(function(s,i){ text+="\n["+(i+1)+"] "+(s.title||s.url)+" — "+s.url; });
           }
-          addMsg(text, "c");
-          logLine(d.status==="ok"?"Web-Antwort erhalten":"Web-Suche: "+(d.reply||"Fehler"));
-          setState("idle");
-        }).catch(function(){ addMsg("Web-Suche fehlgeschlagen (Dienst nicht erreichbar).", "c"); setState("idle"); });
+          addMsg(text, "c"); logLine("Web-Antwort erhalten"); setState("idle");
+        }).catch(function(){ addMsg("Web-Suche fehlgeschlagen (Dienst nicht erreichbar).", "c"); logLine("Web-Suche nicht erreichbar", true); setState("idle"); })
+        .finally(function(){ busyWeb=false; btn.disabled=false; btn.style.opacity=""; });
     });
   })();
 
@@ -598,9 +608,13 @@
     function go(d){ if(cards.length){ idx=(idx+d+cards.length)%cards.length; flipped=false; render(); } }
     function open(){
       overlay.hidden=false;
+      qEl.className="lc-side learn-empty"; qEl.textContent="Lade Karteikarten…"; aEl.hidden=true; prog.textContent="…"; hint.textContent="";
       fetch("/api/cards").then(function(r){return r.json();}).then(function(dz){
         cards=(dz&&dz.cards)||[]; idx=0; flipped=false; render();
-      }).catch(function(){ cards=[]; render(); });
+      }).catch(function(){
+        cards=[]; qEl.className="lc-side learn-empty"; qEl.textContent="Karten konnten nicht geladen werden.";
+        aEl.hidden=true; prog.textContent="0 / 0"; hint.textContent="Dienst nicht erreichbar – später erneut versuchen.";
+      });
     }
     function close(){ overlay.hidden=true; }
     openBtn.addEventListener("click", open);
