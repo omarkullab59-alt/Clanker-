@@ -1,0 +1,162 @@
+"""End-to-End-Tests echter Nutzerabläufe über den laufenden Cockpit-HTTP-Server.
+
+Testet nicht nur, dass der Server startet, sondern dass die wesentlichen
+Abläufe (Seite ausliefern, Status, Chat-Gate, Upload-Verdrahtung, Websuche,
+Karten, Fehlerpfade) über echte HTTP-Anfragen funktionieren.
+"""
+
+import base64
+import json
+import socket
+import threading
+import urllib.error
+import urllib.request
+
+import pytest
+
+from scripts import cockpit_server
+from scripts.cockpit_server import create_server
+
+
+def _free_port():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+@pytest.fixture
+def base_url():
+    server = create_server(host="127.0.0.1", port=_free_port())
+    port = server.server_port
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def _get(url):
+    try:
+        with urllib.request.urlopen(url, timeout=3) as response:
+            return response.status, response.read().decode("utf-8")
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode("utf-8")
+
+
+def _post(url, payload, raw=None):
+    data = raw if raw is not None else json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        url, data=data, headers={"Content-Type": "application/json"}, method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return response.status, response.read().decode("utf-8")
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode("utf-8")
+
+
+def test_index_page_is_served(base_url):
+    status, body = _get(base_url + "/")
+    assert status == 200
+    assert "CLANKER" in body
+    assert 'id="core3d"' in body
+
+
+def test_status_reports_real_fields(base_url):
+    status, body = _get(base_url + "/api/status")
+    assert status == 200
+    data = json.loads(body)
+    assert data["gateway"] == "127.0.0.1:18789"
+    assert data["upload"] is True
+    assert isinstance(data["cards"], int)
+    assert data["network"] is False
+
+
+def test_chat_sensitive_request_is_gated_over_http(base_url):
+    status, body = _post(base_url + "/api/chat", {"message": "lösche alles"})
+    assert status == 200
+    data = json.loads(body)
+    assert data["status"] == "needs_confirmation"
+    assert data["state"] == "alert"
+
+
+def test_chat_invalid_json_returns_400(base_url):
+    status, _ = _post(base_url + "/api/chat", None, raw=b"kein-json")
+    assert status == 400
+
+
+def test_unknown_route_returns_404(base_url):
+    status, _ = _get(base_url + "/api/gibt-es-nicht")
+    assert status == 404
+
+
+def test_upload_requires_fields(base_url):
+    status, body = _post(base_url + "/api/upload", {"filename": "t.txt"})
+    assert status == 400
+    assert json.loads(body)["status"] == "invalid"
+
+
+def test_upload_rejects_invalid_base64(base_url):
+    status, body = _post(
+        base_url + "/api/upload", {"filename": "t.txt", "content_base64": "###"}
+    )
+    assert status == 400
+    assert json.loads(body)["status"] == "invalid"
+
+
+def test_upload_wiring_calls_process_document(base_url, monkeypatch):
+    def fake_process(name, data, *args, **kwargs):
+        assert data == b"Hallo Welt"
+        return {
+            "status": "ok",
+            "filename": name,
+            "summary": "Zusammenfassung",
+            "cards": [["Frage", "Antwort"]],
+            "cards_tsv": "Frage\tAntwort",
+            "citation_status": "geprüft",
+        }
+
+    monkeypatch.setattr(cockpit_server, "process_document", fake_process)
+    b64 = base64.b64encode(b"Hallo Welt").decode("ascii")
+    status, body = _post(
+        base_url + "/api/upload", {"filename": "t.txt", "content_base64": b64}
+    )
+    assert status == 200
+    data = json.loads(body)
+    assert data["status"] == "ok"
+    assert data["filename"] == "t.txt"
+    assert data["cards"] == [["Frage", "Antwort"]]
+
+
+def test_web_requires_query(base_url):
+    status, body = _post(base_url + "/api/web", {"query": "   "})
+    assert status == 400
+    assert json.loads(body)["status"] == "invalid"
+
+
+def test_web_without_key_is_graceful(base_url, monkeypatch):
+    monkeypatch.setattr(cockpit_server, "web_enabled", lambda: False)
+    status, body = _post(base_url + "/api/web", {"query": "Testfrage"})
+    assert status == 200
+    data = json.loads(body)
+    assert data["status"] == "error"
+    assert data["sources"] == []
+
+
+def test_cards_endpoints_roundtrip(base_url, monkeypatch, tmp_path):
+    cards_file = tmp_path / "cards.json"
+    cards_file.write_text(json.dumps([["Was ist X?", "X ist Y"]]), encoding="utf-8")
+    monkeypatch.setattr(cockpit_server, "CARDS_FILE", cards_file)
+
+    status, body = _get(base_url + "/api/cards")
+    assert status == 200
+    data = json.loads(body)
+    assert data["status"] == "ok"
+    assert data["cards"] == [["Was ist X?", "X ist Y"]]
+
+    status, tsv = _get(base_url + "/api/cards.tsv")
+    assert status == 200
+    assert "Was ist X?" in tsv
