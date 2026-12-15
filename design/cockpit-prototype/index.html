@@ -200,24 +200,15 @@
 
       <div class="panel">
         <h2>System</h2>
-        <div class="kv"><span class="k">Modell</span><span class="v">groq-free</span></div>
-        <div class="kv"><span class="k">Kontingent</span><span class="v" id="quota">72%</span></div>
-        <div class="bar"><i id="quotabar" style="width:72%"></i></div>
-        <div class="kv" style="margin-top:10px"><span class="k">Fallback</span><span class="v">gemini-free</span></div>
-        <div class="kv"><span class="k">Laufend</span><span class="v" id="t-run">0</span></div>
-        <div class="kv"><span class="k">Anstehend</span><span class="v" id="t-queue">2</span></div>
-        <div class="kv"><span class="k">Heute erledigt</span><span class="v" id="t-done">5</span></div>
+        <div class="kv"><span class="k">Modell</span><span class="v" id="st-model">—</span></div>
+        <div class="kv"><span class="k">Fallback</span><span class="v" id="st-fallback">—</span></div>
+        <div class="kv"><span class="k">Motor</span><span class="v" id="st-net">—</span></div>
+        <div class="kv"><span class="k">Websuche</span><span class="v" id="st-web">—</span></div>
+        <div class="kv"><span class="k">Karteikarten</span><span class="v" id="st-cards">—</span></div>
+        <div class="kv" style="margin-top:10px"><span class="k">Laufend</span><span class="v" id="t-run">0</span></div>
+        <div class="kv"><span class="k">Anstehend</span><span class="v" id="t-queue">0</span></div>
+        <div class="kv"><span class="k">Erledigt</span><span class="v" id="t-done">0</span></div>
         <div style="margin-top:8px"><span class="tag">OpenClaw</span><span class="tag">LiteLLM</span><span class="tag">n8n</span></div>
-      </div>
-
-      <div class="panel">
-        <h2>Geräte</h2>
-        <div class="nodes">
-          <div class="node on"><div class="nh"><span class="nd"></span>Host</div><div class="cap"><span class="tag">24/7</span></div></div>
-          <div class="node on"><div class="nh"><span class="nd"></span>iPad</div><div class="cap"><span class="tag">Stimme</span></div></div>
-          <div class="node on"><div class="nh"><span class="nd"></span>PC</div><div class="cap"><span class="tag">Dateien</span></div></div>
-          <div class="node off"><div class="nh"><span class="nd"></span>Handy</div><div class="cap"><span class="tag">offline</span></div></div>
-        </div>
       </div>
 
       <div class="panel logpanel">
@@ -247,7 +238,7 @@
   <div class="foot">
     <span>TAILNET · nur eigene Geräte</span>
     <span>GATEWAY 127.0.0.1:18789</span>
-    <span class="proto">● PROTOTYP – Daten simuliert</span>
+    <span class="proto" id="foot-status">● verbinde…</span>
   </div>
 </div>
 
@@ -439,39 +430,27 @@
     msgs.appendChild(m); msgs.scrollTop=msgs.scrollHeight;
     if(who==="c" && typeof speak==="function"){ speak(text); }
   }
-  var replies=[
-    "Verstanden. Ich leite das an den passenden Skill weiter und melde das Ergebnis.",
-    "Erledigt – über den freien Anbieter beantwortet. Kontingent reicht noch.",
-    "Das ist ein guter Kandidat für ein Modul. Soll ich dafür einen Entwurf vorbereiten?",
-    "Ich habe das notiert und im Aktivitäts-Log vermerkt."
-  ];
-  var ri=0, busy=false;
+  var busy=false;
   function respond(userText){
     if(busy) return; busy=true;
     document.getElementById("t-run").textContent="1";
-    setState("listen"); logLine("Eingabe empfangen");
-    setTimeout(function(){
-      setState("work"); logLine("Lokale Cockpit-Anfrage wird vorbereitet");
-    }, reduce?0:650);
-    setTimeout(function(){
-      fetch("/api/chat", {
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({message:userText})
-      }).then(function(r){return r.json();}).then(function(data){
-        addMsg(data.reply || replies[ri%replies.length], "c"); ri++;
-        logLine(data.status==="ok"?"Lokale Antwort erhalten":"Freigabe-Gate aktiv");
-        setState(data.state==="alert"?"alert":"idle");
-      }).catch(function(){
-        addMsg(replies[ri%replies.length], "c"); ri++;
-        logLine("Lokaler Dienst nicht erreichbar · Offline-Fallback");
-        setState("idle");
-      }).finally(function(){
-        document.getElementById("t-run").textContent="0";
-        var done=document.getElementById("t-done"); done.textContent=(parseInt(done.textContent,10)+1);
-        busy=false;
-      });
-    }, reduce?10:1800);
+    setState("work"); logLine("Anfrage läuft über den freien Anbieter…");
+    fetch("/api/chat", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({message:userText})
+    }).then(function(r){return r.json();}).then(function(data){
+      addMsg(data.reply || "Keine Antwort erhalten.", "c");
+      logLine(data.status==="ok" ? "Antwort erhalten" : (data.state==="alert" ? "Freigabe-Gate aktiv" : "Antwort: "+(data.status||"?")));
+      setState(data.state==="alert" ? "alert" : "idle");
+    }).catch(function(){
+      addMsg("Der lokale Clanker-Dienst ist gerade nicht erreichbar. Es wurde nichts ausgeführt – bitte später erneut versuchen.", "c");
+      logLine("Dienst nicht erreichbar – keine Antwort", true);
+      setState("idle");
+    }).finally(function(){
+      document.getElementById("t-run").textContent="0";
+      busy=false;
+    });
   }
   function sendMessage(v){
     v=(v||"").trim(); if(!v) return;
@@ -640,14 +619,6 @@
     no.addEventListener("click",function(){ box.remove(); logLine("Abgebrochen – nichts verändert"); addMsg("Abgebrochen. Es wurde nichts verändert.","c"); setState("idle"); });
   }
 
-  // ---- kontingent leicht lebendig ----
-  setInterval(function(){
-    if(reduce) return;
-    var q=document.getElementById("quota"), b=document.getElementById("quotabar");
-    var n=Math.max(40,Math.min(96, parseInt(q.textContent,10)+(Math.random()<.5?-1:1)));
-    q.textContent=n+"%"; b.style.width=n+"%";
-  }, 4000);
-
   // ---- boot-up sequenz ----
   var bootLines=[
     "> clanker init …",
@@ -660,14 +631,22 @@
   ];
   var app=document.getElementById("app"), boot=document.getElementById("boot"), bl=document.getElementById("bootlog");
   function startApp(){ boot.classList.add("hide"); setTimeout(function(){boot.remove();},600); app.hidden=false; setState("idle");
-    logLine("System hochgefahren"); logLine("Lokaler Cockpit-Dienst verbunden");
+    logLine("System hochgefahren");
     fetch("/api/status").then(function(r){return r.json();}).then(function(status){
-      if(status.model){
-        var modelNode=document.querySelector(".kv .v");
-        if(modelNode){ modelNode.textContent=status.model; }
-      }
-      if(status.tasks){ document.getElementById("t-queue").textContent=String(status.tasks.queued); }
-    }).catch(function(){ logLine("Status-Endpunkt nicht erreichbar · statische Vorlage"); });
+      function set(id,val){ var el=document.getElementById(id); if(el){ el.textContent=val; } }
+      if(status.model){ set("st-model", status.model); }
+      if(status.fallback){ set("st-fallback", status.fallback); }
+      set("st-net", status.network ? "verbunden" : "offline");
+      set("st-web", status.web ? "aktiv" : "aus (kein Key)");
+      if(typeof status.cards==="number"){ set("st-cards", String(status.cards)); }
+      if(status.tasks){ set("t-run", String(status.tasks.running)); set("t-queue", String(status.tasks.queued)); set("t-done", String(status.tasks.done)); }
+      var foot=document.getElementById("foot-status");
+      if(foot){ foot.textContent = status.network ? "● verbunden" : "● Motor offline"; }
+      logLine(status.network ? ("Motor verbunden ("+(status.model||"?")+")") : "Motor offline – kein Key gesetzt");
+    }).catch(function(){
+      var foot=document.getElementById("foot-status"); if(foot){ foot.textContent="● Status nicht erreichbar"; }
+      logLine("Status-Endpunkt nicht erreichbar", true);
+    });
   }
   if(reduce){ bl.textContent=bootLines.join("\n"); setTimeout(startApp,300); }
   else{
