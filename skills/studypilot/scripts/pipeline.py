@@ -12,6 +12,7 @@ try:
         analysis,
         document,
         flashcards,
+        library,
         orientation,
         studypilot_guard,
     )
@@ -23,6 +24,7 @@ except ModuleNotFoundError:
         analysis,
         document,
         flashcards,
+        library,
         orientation,
         studypilot_guard,
     )
@@ -46,6 +48,35 @@ def analyze_extracted_document(
     return analysis.analyze_document(extracted, llm_call=llm_call, model=model)
 
 
+def list_library_documents(
+    limit: int = 100,
+    library_path: str | Path | None = None,
+) -> list[dict[str, object]]:
+    """List saved StudyPilot documents."""
+    return library.list_documents(limit=limit, database_path=library_path)
+
+
+def get_library_document(
+    document_id: str,
+    library_path: str | Path | None = None,
+) -> dict[str, object] | None:
+    """Retrieve one saved document by its ID."""
+    return library.get_document(document_id, database_path=library_path)
+
+
+def search_library(
+    query: str,
+    limit: int = 20,
+    library_path: str | Path | None = None,
+) -> list[dict[str, object]]:
+    """Search saved metadata, topics, authors, and page text."""
+    return library.search_documents(
+        query,
+        limit=limit,
+        database_path=library_path,
+    )
+
+
 def run_pipeline(
     path: str | Path,
     patterns_file: str | Path | Iterable[str | Path] | None = None,
@@ -54,6 +85,11 @@ def run_pipeline(
     full_analysis: bool = False,
     analysis_model: str = "gemini-free",
     analysis_llm: AnalysisLLM | None = None,
+    store_analysis: bool = False,
+    library_path: str | Path | None = None,
+    document_id: str | None = None,
+    keywords: Iterable[str] = (),
+    topics: Iterable[str] = (),
 ) -> dict[str, object]:
     """Prüft eine Datei, extrahiert Text und erstellt Lernkarten."""
     source = Path(path)
@@ -141,6 +177,16 @@ def run_pipeline(
             result["analysis_status"] = "ok"
             result["analysis"] = analysis_result
             result["analysis_markdown"] = analysis.to_markdown(analysis_result)
+            if store_analysis:
+                result["library_document_id"] = library.save_document(
+                    analysis_result,
+                    extracted,
+                    model=analysis_model,
+                    document_id=document_id,
+                    keywords=keywords,
+                    topics=topics,
+                    database_path=library_path,
+                )
     return result
 
 
@@ -172,6 +218,17 @@ def main() -> int:
         choices=sorted(analysis.ALLOWED_MODELS),
         default="gemini-free",
     )
+    parser.add_argument(
+        "--store-analysis",
+        action="store_true",
+        help="Speichert eine erfolgreiche Analyse lokal in data/.",
+    )
+    parser.add_argument(
+        "--document-id",
+        help="Optionale Dokument-ID zum Aktualisieren eines Bibliothekseintrags.",
+    )
+    parser.add_argument("--keywords", nargs="*", default=[])
+    parser.add_argument("--topics", nargs="*", default=[])
     args = parser.parse_args()
 
     result = run_pipeline(
@@ -180,6 +237,10 @@ def main() -> int:
         importance_hints=args.hints,
         full_analysis=args.full_analysis,
         analysis_model=args.analysis_model,
+        store_analysis=args.store_analysis,
+        document_id=args.document_id,
+        keywords=args.keywords,
+        topics=args.topics,
     )
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result["status"] == "ok" else 1

@@ -128,3 +128,55 @@ def test_full_analysis_is_optional_and_preserves_summary_and_cards(
     assert result["cards"]
     assert result["analysis_status"] == "ok"
     assert result["analysis_markdown"] == "# Analyse"
+
+
+def test_pipeline_stores_successful_analysis_only_when_requested(
+    tmp_path,
+    monkeypatch,
+):
+    source = tmp_path / "demo.md"
+    source.write_text("Neutraler Beispieltext.\n", encoding="utf-8")
+    patterns = tmp_path / "patterns.txt"
+    patterns.write_text("", encoding="utf-8")
+    saved = []
+    monkeypatch.setattr(
+        MODULE,
+        "analyze_extracted_document",
+        lambda _document, llm_call=None, model="gemini-free": {
+            "bibliographic_information": {"title": "Beispiel"}
+        },
+    )
+    monkeypatch.setattr(MODULE.analysis, "to_markdown", lambda _result: "# Analyse")
+    monkeypatch.setattr(
+        MODULE.library,
+        "save_document",
+        lambda analysis, extracted, **kwargs: (
+            saved.append((analysis, extracted, kwargs)) or "example-id"
+        ),
+    )
+
+    without_library = MODULE.run_pipeline(
+        source,
+        patterns,
+        full_analysis=True,
+        analysis_llm=lambda _prompt: "mock",
+    )
+    with_library = MODULE.run_pipeline(
+        source,
+        patterns,
+        full_analysis=True,
+        analysis_llm=lambda _prompt: "mock",
+        store_analysis=True,
+        library_path=tmp_path / "library.sqlite3",
+        document_id="example-id",
+        keywords=["Verwaltung"],
+        topics=["Öffentliche Dienste"],
+    )
+
+    assert "library_document_id" not in without_library
+    assert with_library["library_document_id"] == "example-id"
+    assert len(saved) == 1
+    assert saved[0][2]["model"] == "gemini-free"
+    assert saved[0][2]["document_id"] == "example-id"
+    assert saved[0][2]["keywords"] == ["Verwaltung"]
+    assert saved[0][2]["topics"] == ["Öffentliche Dienste"]

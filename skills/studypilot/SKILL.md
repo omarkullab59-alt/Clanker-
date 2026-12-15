@@ -24,6 +24,11 @@ Schutzmuster bleiben außerhalb des öffentlichen Repos.
 - Die optionale Literatur-Analyse erzeugt zwölf fest geordnete Abschnitte als JSON und Markdown.
 - Zitate, Seitenangaben und Literaturbelege werden mit dem extrahierten Quelltext abgeglichen;
   nicht bestätigte Stellen bleiben als `unsicher` markiert.
+- Erfolgreiche Analysen können ausdrücklich in einer lokalen SQLite-Bibliothek unter `data/`
+  gespeichert, aufgelistet, abgerufen und mit FTS5 durchsucht werden; Treffer enthalten Dokument-ID
+  und extrahierte Seite. Die Datenbank ist git-ignoriert.
+- Schlagwörter und Themen werden aus den optional vorhandenen Analysefeldern übernommen oder beim
+  Speichern explizit übergeben. Semantische Suche ist nicht Teil dieses Moduls.
 - Die Analyse nutzt ausschließlich die vorhandene LiteLLM-Anbindung mit `gemini-free` oder
   `groq-free`; ohne Key bleibt die Offline-Pipeline verfügbar.
 
@@ -49,6 +54,12 @@ python3 skills/studypilot/scripts/pipeline.py \
 python3 skills/studypilot/scripts/pipeline.py \
   skills/studypilot/examples/sample_lecture.md \
   --full-analysis --analysis-model gemini-free
+
+# Eine erfolgreiche Analyse zusätzlich lokal speichern (legt data/ erst dann an)
+python3 skills/studypilot/scripts/pipeline.py \
+  skills/studypilot/examples/sample_lecture.md \
+  --full-analysis --store-analysis --document-id beispiel-1 \
+  --keywords verwaltung --topics "Öffentliche Dienste"
 
 # Karteikarten aus stdin
 printf "Demokratie: Herrschaft des Volkes\n" | \
@@ -88,4 +99,6 @@ printf "Demokratie: Herrschaft des Volkes\n" | \
 5. Optional Abschnitte mit `orientation.prioritize_sections(...)` priorisieren.
 6. Nur auf ausdrückliche Anforderung die Literatur-Analyse auf page-aware Chunks ausführen; Ergebnisse,
    Zitate und Literaturbelege prüfen und Nicht-Verifizierbares markieren.
-7. Nur eine ausdrücklich bestätigte Ausgabe weitergeben; unbestätigte Ergebnisse kennzeichnen.
+7. Nur mit `--store-analysis` die Analyse lokal speichern; Ablage bleibt in der ignorierten `data/`.
+   Bibliotheksfunktionen zum Auflisten, Abrufen und Durchsuchen stellt `pipeline.py` bereit.
+8. Nur eine ausdrücklich bestätigte Ausgabe weitergeben; unbestätigte Ergebnisse kennzeichnen.
