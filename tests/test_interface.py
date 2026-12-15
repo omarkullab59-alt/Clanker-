@@ -13,12 +13,33 @@ from scripts.cockpit_server import (
 from scripts.voice_pipeline import voice_pipeline_plan
 
 
-def test_cockpit_status_is_loopback_and_offline():
+def test_cockpit_status_reports_only_known_values(monkeypatch):
+    monkeypatch.setattr(cockpit_server, "llm_enabled", lambda: False)
+    monkeypatch.setattr(cockpit_server, "web_enabled", lambda: False)
     status = cockpit_status()
 
-    assert status["gateway"] == "127.0.0.1:18789"
-    assert status["network"] is False
+    assert status["model"] is None
+    assert status["model_configured"] is False
+    assert status["fallback"] is None
+    assert status["fallback_status"] == "unknown"
+    assert status["network_status"] == "not_checked"
+    assert status["web_search_configured"] is False
+    assert status["upload_available"] is True
+    assert status["upload_max_bytes"] == cockpit_server.MAX_UPLOAD_BYTES
     assert status["state"] == "idle"
+
+
+def test_cockpit_status_reports_configured_model_and_web_search(monkeypatch):
+    monkeypatch.setattr(cockpit_server, "llm_enabled", lambda: True)
+    monkeypatch.setattr(cockpit_server, "web_enabled", lambda: True)
+    monkeypatch.setattr(cockpit_server, "LLM_MODEL", "free-model")
+
+    status = cockpit_status()
+
+    assert status["provider"] == "litellm"
+    assert status["model"] == "free-model"
+    assert status["model_configured"] is True
+    assert status["web_search_configured"] is True
 
 
 @pytest.mark.parametrize(
@@ -32,10 +53,12 @@ def test_cockpit_chat_requires_confirmation_for_sensitive_requests(message):
     assert result["state"] == "alert"
 
 
-def test_cockpit_chat_rejects_empty_and_answers_normal_message():
+def test_cockpit_chat_rejects_empty_and_reports_missing_model(monkeypatch):
+    monkeypatch.setattr(cockpit_server, "llm_enabled", lambda: False)
     assert cockpit_chat("  ")["status"] == "invalid"
     result = cockpit_chat("Zeige den Status")
-    assert result["status"] == "ok"
+    assert result["status"] == "unavailable"
+    assert "Kein KI-Modell" in result["reply"]
     assert "nicht ausgeführt" in result["reply"]
 
 
@@ -44,14 +67,15 @@ def test_cockpit_server_rejects_non_loopback_bind():
         create_server(host="0.0.0.0", port=18790)
 
 
-def test_cockpit_http_status_and_chat_smoke():
+def test_cockpit_http_status_and_chat_smoke(monkeypatch):
+    monkeypatch.setattr(cockpit_server, "llm_enabled", lambda: False)
     server = create_server(host="127.0.0.1", port=18791)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
         with urllib.request.urlopen("http://127.0.0.1:18791/api/status", timeout=2) as response:
             assert response.status == 200
-            assert b'"network": false' in response.read()
+            assert b'"network_status": "not_checked"' in response.read()
 
         request = urllib.request.Request(
             "http://127.0.0.1:18791/api/chat",
@@ -59,9 +83,10 @@ def test_cockpit_http_status_and_chat_smoke():
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=2) as response:
-            assert response.status == 200
-            assert b'"status": "ok"' in response.read()
+        with pytest.raises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(request, timeout=2)
+        assert error.value.code == 503
+        assert b'"status": "unavailable"' in error.value.read()
     finally:
         server.shutdown()
         server.server_close()
@@ -93,15 +118,17 @@ def test_cockpit_chat_gate_blocks_before_llm_call(monkeypatch):
     assert called["n"] == 0
 
 
-def test_cockpit_chat_falls_back_when_motor_unreachable(monkeypatch):
+def test_cockpit_chat_reports_unreachable_motor(monkeypatch):
     def boom(message, timeout=30.0):
         raise urllib.error.URLError("down")
 
     monkeypatch.setattr(cockpit_server, "llm_enabled", lambda: True)
     monkeypatch.setattr(cockpit_server, "ask_litellm", boom)
     result = cockpit_server.cockpit_chat("Status?")
-    assert result["status"] == "ok"
-    assert result["source"] == "fallback"
+    assert result["status"] == "error"
+    assert result["state"] == "alert"
+    assert "nicht erreichbar" in result["reply"]
+    assert "nicht ausgeführt" in result["reply"]
 
 
 def test_voice_pipeline_is_a_host_only_dry_run():

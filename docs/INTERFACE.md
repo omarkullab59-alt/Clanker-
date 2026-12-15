@@ -1,7 +1,7 @@
 # Phase 6 – Cockpit und Stimme
 
-Phase 6 bereitet ein lokales Interface vor. Die Ausführung bleibt an OpenClaw gebunden.
-Web-Cockpit und Sprach-Pipeline oeffnen keine öffentlichen Ports.
+Das lokale Interface bindet ausschliesslich an Loopback. Web-Cockpit und Sprach-Pipeline
+oeffnen keine öffentlichen Ports.
 
 ## 6a – Cockpit
 
@@ -17,13 +17,19 @@ Die Seite ist dann unter `http://127.0.0.1:18790/` erreichbar. Der Dienst bindet
 
 API:
 
-- `GET /api/status` liefert eine neutrale Statusübersicht.
+- `GET /api/status` liefert die vom Cockpit-Server bekannten Konfigurationswerte. Modell und Anbieter
+  erscheinen nur, wenn ein LiteLLM-Key gesetzt ist. Ein Fallback wird vom Cockpit nicht ermittelt,
+  die externe Netzverbindung wird nicht geprüft. Websuche zeigt die Key-Konfiguration; Datei-Upload
+  zeigt die lokale Endpunkt-Verfügbarkeit und maximale Dateigröße.
 - `POST /api/chat` erwartet `{"message":"..."}` und antwortet lokal.
-- Sichere Nachrichten liefern `status: ok`.
+- `status: ok` wird nur bei einer echten Antwort des konfigurierten LiteLLM-Dienstes geliefert.
+- Ohne Modellkonfiguration oder bei nicht erreichbarem KI-Dienst meldet der Chat einen Fehler;
+  es wird keine vorbereitete Antwort als echte Antwort ausgegeben.
 - Lösch-/Deploy-/Merge-/öffentliche-Port-Anfragen liefern `needs_confirmation`; es erfolgt keine Ausführung.
 
-Das echte Dashboard darf in späteren Schritten Live-Daten von OpenClaw/LiteLLM lesen. Dafür sind Provider-/Gateway-
-Tests und ein lokaler Reverse-Proxy nötig; der aktuelle Stand bleibt offline und ist keine Live-Anbindung.
+Das Cockpit zeigt keinen Kontingentverbrauch, keine Aufgaben-Zähler und keine Gerätestatus an,
+weil dafür keine Datenquelle angebunden ist. Eine konfigurierte Modellverbindung bedeutet nicht,
+dass ihre Erreichbarkeit geprüft wurde; der Netzwerkstatus bleibt daher „nicht geprüft“.
 
 ## 6b – Sprach-Pipeline
 

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clanker Cockpit</title>
-<meta name="claude:search" content="Clanker Cockpit – ein dunkles Sci-Fi-Kommandocockpit für einen persönlichen KI-Assistenten. Zeigt einen zentralen Puls-Ring mit Zustandsfarben (Ruhe, hört zu, arbeitet, Warnung), Status-Karten für Anbieter und Aufgaben, eine Geräteliste, ein Chat-Panel und einen Aktivitäts-Log. Interaktiver Prototyp mit simulierten Daten.">
+<meta name="claude:search" content="Clanker Cockpit – ein redaktionelles Sci-Fi-Kommandocockpit mit Live-Status vom lokalen Dienst, Chat-Panel und Aktivitäts-Log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -183,7 +183,7 @@
       <div><b>CLANKER</b><span>COMMAND COCKPIT</span></div>
     </div>
     <div class="sys">
-      <span><i class="dot"></i>SYSTEM ONLINE</span>
+      <span><i class="dot"></i><span id="system-status" aria-live="polite">STATUS WIRD GELADEN</span></span>
       <span id="clock">--:--:--</span>
     </div>
   </header>
@@ -200,24 +200,11 @@
 
       <div class="panel">
         <h2>System</h2>
-        <div class="kv"><span class="k">Modell</span><span class="v">groq-free</span></div>
-        <div class="kv"><span class="k">Kontingent</span><span class="v" id="quota">72%</span></div>
-        <div class="bar"><i id="quotabar" style="width:72%"></i></div>
-        <div class="kv" style="margin-top:10px"><span class="k">Fallback</span><span class="v">gemini-free</span></div>
-        <div class="kv"><span class="k">Laufend</span><span class="v" id="t-run">0</span></div>
-        <div class="kv"><span class="k">Anstehend</span><span class="v" id="t-queue">2</span></div>
-        <div class="kv"><span class="k">Heute erledigt</span><span class="v" id="t-done">5</span></div>
-        <div style="margin-top:8px"><span class="tag">OpenClaw</span><span class="tag">LiteLLM</span><span class="tag">n8n</span></div>
-      </div>
-
-      <div class="panel">
-        <h2>Geräte</h2>
-        <div class="nodes">
-          <div class="node on"><div class="nh"><span class="nd"></span>Host</div><div class="cap"><span class="tag">24/7</span></div></div>
-          <div class="node on"><div class="nh"><span class="nd"></span>iPad</div><div class="cap"><span class="tag">Stimme</span></div></div>
-          <div class="node on"><div class="nh"><span class="nd"></span>PC</div><div class="cap"><span class="tag">Dateien</span></div></div>
-          <div class="node off"><div class="nh"><span class="nd"></span>Handy</div><div class="cap"><span class="tag">offline</span></div></div>
-        </div>
+        <div class="kv"><span class="k">Modell</span><span class="v" id="model-status">Wird geladen</span></div>
+        <div class="kv"><span class="k">Fallback</span><span class="v" id="fallback-status">Wird geladen</span></div>
+        <div class="kv"><span class="k">Netzwerk</span><span class="v" id="network-status">Wird geladen</span></div>
+        <div class="kv"><span class="k">Websuche</span><span class="v" id="web-status">Wird geladen</span></div>
+        <div class="kv"><span class="k">Datei-Upload</span><span class="v" id="upload-status">Wird geladen</span></div>
       </div>
 
       <div class="panel logpanel">
@@ -230,7 +217,7 @@
       <div class="panel chat">
         <h2>Gespräch<span class="chat-tools"><button type="button" id="learnbtn" class="ctool">📚 Lernen</button><button type="button" id="ankibtn" class="ctool">⬇ Anki</button></span></h2>
         <div class="msgs" id="msgs">
-          <div class="msg c"><span class="who">CLANKER</span>Systeme hochgefahren. Motor über LiteLLM verbunden. Wie kann ich helfen?</div>
+          <div class="msg c"><span class="who">CLANKER</span>Nachrichten werden über den lokalen Cockpit-Dienst gesendet. Verfügbarkeit und Modellkonfiguration stehen in der Systemkarte.</div>
         </div>
         <form class="inbar" id="chatform">
           <button type="button" id="micbtn" class="mic" title="Spracheingabe" aria-label="Spracheingabe">🎤</button>
@@ -245,9 +232,7 @@
   </div>
 
   <div class="foot">
-    <span>TAILNET · nur eigene Geräte</span>
-    <span>GATEWAY 127.0.0.1:18789</span>
-    <span class="proto">● PROTOTYP – Daten simuliert</span>
+    <span>COCKPIT-API: <span id="footer-status">WIRD GELADEN</span></span>
   </div>
 </div>
 
@@ -396,9 +381,9 @@
 
   // ---- zustände ----
   var STATES = {
-    idle:     {c:"var(--teal)",  icon:"◇ BEREIT",     label:"Ruhezustand",   sub:"Clanker ist bereit. Stell unten eine Frage."},
+    idle:     {c:"var(--teal)",  icon:"◇ BEREIT",     label:"Ruhezustand",   sub:"Cockpit wartet auf eine Eingabe."},
     listen:   {c:"var(--cyan)",  icon:"◉ HÖRT ZU",    label:"Hört zu",       sub:"Nachricht wird aufgenommen…"},
-    work:     {c:"var(--amber)", icon:"⚙ ARBEITET",   label:"Arbeitet",      sub:"Anfrage läuft über den freien Anbieter…"},
+    work:     {c:"var(--amber)", icon:"⚙ ARBEITET",   label:"Arbeitet",      sub:"Anfrage wird an den konfigurierten Dienst gesendet…"},
     alert:    {c:"var(--red)",   icon:"▲ BESTÄTIGUNG", label:"Bestätigung nötig", sub:"Eine sicherheitskritische Aktion wartet auf deine Freigabe."}
   };
   var root = document.documentElement;
@@ -439,39 +424,27 @@
     msgs.appendChild(m); msgs.scrollTop=msgs.scrollHeight;
     if(who==="c" && typeof speak==="function"){ speak(text); }
   }
-  var replies=[
-    "Verstanden. Ich leite das an den passenden Skill weiter und melde das Ergebnis.",
-    "Erledigt – über den freien Anbieter beantwortet. Kontingent reicht noch.",
-    "Das ist ein guter Kandidat für ein Modul. Soll ich dafür einen Entwurf vorbereiten?",
-    "Ich habe das notiert und im Aktivitäts-Log vermerkt."
-  ];
-  var ri=0, busy=false;
+  var busy=false;
   function respond(userText){
     if(busy) return; busy=true;
-    document.getElementById("t-run").textContent="1";
-    setState("listen"); logLine("Eingabe empfangen");
-    setTimeout(function(){
-      setState("work"); logLine("Lokale Cockpit-Anfrage wird vorbereitet");
-    }, reduce?0:650);
-    setTimeout(function(){
-      fetch("/api/chat", {
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({message:userText})
-      }).then(function(r){return r.json();}).then(function(data){
-        addMsg(data.reply || replies[ri%replies.length], "c"); ri++;
-        logLine(data.status==="ok"?"Lokale Antwort erhalten":"Freigabe-Gate aktiv");
-        setState(data.state==="alert"?"alert":"idle");
-      }).catch(function(){
-        addMsg(replies[ri%replies.length], "c"); ri++;
-        logLine("Lokaler Dienst nicht erreichbar · Offline-Fallback");
-        setState("idle");
-      }).finally(function(){
-        document.getElementById("t-run").textContent="0";
-        var done=document.getElementById("t-done"); done.textContent=(parseInt(done.textContent,10)+1);
-        busy=false;
-      });
-    }, reduce?10:1800);
+    setState("work"); logLine("Sende Anfrage an den lokalen KI-Dienst");
+    fetch("/api/chat", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({message:userText})
+    }).then(function(r){return r.json();}).then(function(data){
+      var ok=data.status==="ok";
+      addMsg(data.reply || "Der Dienst hat keine Antwort geliefert.", "c");
+      logLine(ok?"Antwort vom KI-Dienst erhalten":(data.reply||"KI-Dienst nicht verfügbar"), !ok);
+      setState(data.state==="alert"||!ok?"alert":"idle");
+    }).catch(function(){
+      var error="Chat-Dienst nicht erreichbar. Die Anfrage wurde nicht ausgeführt.";
+      addMsg(error, "c");
+      logLine(error, true);
+      setState("alert");
+    }).finally(function(){
+      busy=false;
+    });
   }
   function sendMessage(v){
     v=(v||"").trim(); if(!v) return;
@@ -640,43 +613,45 @@
     no.addEventListener("click",function(){ box.remove(); logLine("Abgebrochen – nichts verändert"); addMsg("Abgebrochen. Es wurde nichts verändert.","c"); setState("idle"); });
   }
 
-  // ---- kontingent leicht lebendig ----
-  setInterval(function(){
-    if(reduce) return;
-    var q=document.getElementById("quota"), b=document.getElementById("quotabar");
-    var n=Math.max(40,Math.min(96, parseInt(q.textContent,10)+(Math.random()<.5?-1:1)));
-    q.textContent=n+"%"; b.style.width=n+"%";
-  }, 4000);
-
-  // ---- boot-up sequenz ----
-  var bootLines=[
-    "> clanker init …",
-    "> motor: openclaw gateway  [ok]",
-    "> router: litellm :4000    [ok]",
-    "> modell: gemini-free      [verbunden]",
-    "> fallback: groq-free      [bereit]",
-    "> tailnet: nur eigene geräte [sicher]",
-    "> cockpit bereit."
-  ];
   var app=document.getElementById("app"), boot=document.getElementById("boot"), bl=document.getElementById("bootlog");
-  function startApp(){ boot.classList.add("hide"); setTimeout(function(){boot.remove();},600); app.hidden=false; setState("idle");
-    logLine("System hochgefahren"); logLine("Lokaler Cockpit-Dienst verbunden");
-    fetch("/api/status").then(function(r){return r.json();}).then(function(status){
-      if(status.model){
-        var modelNode=document.querySelector(".kv .v");
-        if(modelNode){ modelNode.textContent=status.model; }
-      }
-      if(status.tasks){ document.getElementById("t-queue").textContent=String(status.tasks.queued); }
-    }).catch(function(){ logLine("Status-Endpunkt nicht erreichbar · statische Vorlage"); });
+  function renderStatus(status){
+    var available=status&&status.status==="ok";
+    document.getElementById("system-status").textContent=available?"COCKPIT ONLINE":"STATUS NICHT VERFÜGBAR";
+    document.getElementById("footer-status").textContent=available?"VERFÜGBAR":"NICHT ERREICHBAR";
+    var statusDot=document.querySelector(".sys .dot");
+    if(statusDot){
+      statusDot.style.background=available?"var(--lime)":"var(--red)";
+      statusDot.style.boxShadow=available?"0 0 0 3px rgba(196,239,47,.25)":"0 0 0 3px rgba(255,92,108,.25)";
+    }
+    document.getElementById("model-status").textContent=!available?"Nicht verfügbar":
+      (status.model_configured&&status.model?status.model:"Nicht konfiguriert");
+    document.getElementById("fallback-status").textContent=
+      available&&status.fallback?status.fallback:
+        (available&&status.fallback_status==="unknown"?"Nicht bekannt":"Nicht verfügbar");
+    var networkLabels={online:"Online",offline:"Offline",not_checked:"Nicht geprüft"};
+    document.getElementById("network-status").textContent=
+      available?(networkLabels[status.network_status]||"Unbekannt"):"Nicht verfügbar";
+    document.getElementById("web-status").textContent=
+      available?(status.web_search_configured?"Konfiguriert":"Nicht konfiguriert"):"Nicht verfügbar";
+    document.getElementById("upload-status").textContent=
+      available?(status.upload_available?"Verfügbar (lokal)":"Nicht verfügbar"):"Nicht verfügbar";
   }
-  if(reduce){ bl.textContent=bootLines.join("\n"); setTimeout(startApp,300); }
-  else{
-    var i=0;
-    (function step(){
-      if(i<bootLines.length){ bl.textContent += (i?"\n":"")+bootLines[i]; i++; setTimeout(step,260); }
-      else { setTimeout(startApp,500); }
-    })();
+  function startApp(){
+    bl.textContent="Lese Status vom lokalen Dienst…";
+    app.hidden=false; setState("idle");
+    boot.classList.add("hide"); setTimeout(function(){boot.remove();},600);
+    fetch("/api/status").then(function(r){
+      if(!r.ok){ throw new Error("Status-Endpunkt antwortete mit "+r.status); }
+      return r.json();
+    }).then(function(status){
+      renderStatus(status);
+      logLine("Live-Status vom lokalen Dienst geladen");
+    }).catch(function(){
+      renderStatus(null);
+      logLine("Status-Endpunkt nicht erreichbar", true);
+    });
   }
+  startApp();
 })();
 </script>
 </body>

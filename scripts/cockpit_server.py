@@ -81,17 +81,19 @@ def ask_litellm(
 
 
 def cockpit_status() -> dict[str, Any]:
+    model_configured = llm_enabled()
     return {
         "status": "ok",
         "state": "idle",
-        "motor": "openclaw",
-        "gateway": "127.0.0.1:18789",
-        "provider": "litellm",
-        "model": LLM_MODEL,
-        "fallback": "groq-free",
-        "tasks": {"running": 0, "queued": 0, "done": 0},
-        "network": llm_enabled(),
-        "web": web_enabled(),
+        "provider": "litellm" if model_configured else None,
+        "model": LLM_MODEL if model_configured else None,
+        "model_configured": model_configured,
+        "fallback": None,
+        "fallback_status": "unknown",
+        "network_status": "not_checked",
+        "web_search_configured": web_enabled(),
+        "upload_available": True,
+        "upload_max_bytes": MAX_UPLOAD_BYTES,
     }
 
 
@@ -117,17 +119,15 @@ def cockpit_chat(message: str) -> dict[str, Any]:
             reply = ask_litellm(text)
         except LLM_ERRORS:
             return {
-                "status": "ok",
-                "state": "idle",
-                "reply": "Motor gerade nicht erreichbar – Anfrage vorbereitet, aber nicht ausgeführt.",
-                "source": "fallback",
+                "status": "error",
+                "state": "alert",
+                "reply": "Der KI-Dienst ist nicht erreichbar. Die Anfrage wurde nicht ausgeführt.",
             }
         return {"status": "ok", "state": "idle", "reply": reply, "source": "litellm"}
     return {
-        "status": "ok",
-        "state": "idle",
-        "reply": "Lokale Cockpit-Antwort: Anfrage wurde vorbereitet, aber nicht ausgeführt.",
-        "source": "stub",
+        "status": "unavailable",
+        "state": "alert",
+        "reply": "Kein KI-Modell ist konfiguriert. Die Anfrage wurde nicht ausgeführt.",
     }
 
 
@@ -382,7 +382,12 @@ class CockpitHandler(BaseHTTPRequestHandler):
                 self.send_json(400, {"status": "invalid", "reply": "message muss ein String sein."})
                 return
             result = cockpit_chat(message)
-            self.send_json(200 if result["status"] != "invalid" else 400, result)
+            response_status = {
+                "invalid": 400,
+                "error": 503,
+                "unavailable": 503,
+            }.get(result["status"], 200)
+            self.send_json(response_status, result)
             return
         if path == "/api/upload":
             payload = self._read_json()

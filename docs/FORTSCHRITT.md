@@ -3,6 +3,12 @@
 Fortlaufendes Protokoll (nur Kern). Jeder Eintrag: Datum – was getan – was als Nächstes.
 Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spezifisches gehört nicht hierher.
 
+## V1.0-A – Ehrliche Cockpit-Oberfläche – 2026-12-15
+- Simulierte Kontingent-, Aufgaben- und Gerätedaten sowie unbelegte Gateway-/Tailnet- und Verbindungsbehauptungen aus dem Cockpit entfernt; TRIAD-Styling unverändert.
+- `/api/status` meldet Modellkonfiguration, unbekannten Fallback, ungeprüften Netzwerkstatus, Websuche-Konfiguration und lokalen Upload-Endpunkt. Chat ohne Modell bzw. bei unerreichbarem KI-Dienst meldet einen Fehler statt einer vorgefertigten Antwort.
+- 14:48 – 19 gezielte Cockpit-Tests bestanden; `py -3 -m ruff check .` sauber. Gesamtsuite: 124 bestanden, 11 fehlgeschlagen, da WSL/Bash in dieser Windows-Umgebung nicht startet bzw. der Port-Preflight den belegten Socket nicht erkennt.
+- WEITER HIER: Änderungen als PR gegen `main` prüfen; nichts mergen oder deployen.
+
 ## Phase 3 – StudyPilot-Bibliothek und Volltextsuche – 2026-12-15
 - 14:17 – Lokale SQLite-Bibliothek mit Dokumentmetadaten, vollständiger Analyse, Schlagwörtern/Themen,
   seitenbezogenen Text-Chunks und Analysehistorie ergänzt; gleiche Dokument-ID aktualisiert den Eintrag.
