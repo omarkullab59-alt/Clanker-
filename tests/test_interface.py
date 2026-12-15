@@ -134,8 +134,16 @@ def test_process_document_summarizes_text(monkeypatch):
     assert "Demokratie" in result["cards_tsv"]
 
 
-def test_process_document_reports_unsupported_without_crash():
+def test_process_document_reports_unsupported_without_crash(tmp_path, monkeypatch):
+    original_named_temporary_file = cockpit_server.tempfile.NamedTemporaryFile
+    monkeypatch.setattr(
+        cockpit_server.tempfile,
+        "NamedTemporaryFile",
+        lambda **kwargs: original_named_temporary_file(dir=tmp_path, **kwargs),
+    )
+
     result = cockpit_server.process_document("scan.png", b"\x89PNG")
+
     assert result["status"] == "error"
     assert "backend" in result["message"]
 
