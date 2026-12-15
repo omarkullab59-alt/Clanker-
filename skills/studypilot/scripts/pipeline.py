@@ -74,7 +74,19 @@ def run_pipeline(
             "prioritized_sections": [],
         }
 
-    text = document.extract_text(source)
+    extracted = document.extract_document(source)
+    if extracted.error:
+        return {
+            "status": "error",
+            "message": extracted.text,
+            "source": str(source),
+            "summary": "",
+            "citation_status": "nicht_geprüft",
+            "cards": [],
+            "cards_tsv": "",
+            "prioritized_sections": [],
+        }
+    text = extracted.text
     summary = summarizer(text)
     citation_status = (
         "zitat_vorhanden"

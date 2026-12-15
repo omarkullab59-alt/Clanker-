@@ -14,7 +14,10 @@ Schutzmuster bleiben außerhalb des öffentlichen Repos.
 
 ## Funktionen
 - Schutzfilter prüft Dateinamen vor dem Lesen.
-- Der Dokumentadapter liest Markdown und UTF-8-Text offline.
+- Der Dokumentadapter liest Markdown und UTF-8-Text; PDF, DOCX und Bild-OCR sind
+  über manuell installierte optionale Backends verfügbar.
+- Dokumentextraktion erhält bekannte Seitenbezüge, markiert Unsicherheiten und
+  bietet abschnittsweises Chunking ohne Textrekonstruktion.
 - Die Pipeline extrahiert Text, wendet einen austauschbaren Summarizer an und erstellt Karteikarten.
 - Jede Zusammenfassung erhält einen Zitatstatus: `zitat_vorhanden` oder `unbestätigt`.
 - Abschnitte können deterministisch nach Wichtigkeits-Hinweisen priorisiert werden.
@@ -61,7 +64,8 @@ printf "Demokratie: Herrschaft des Volkes\n" | \
 
 ## Verbindlicher Ablauf
 1. Dateipfad gegen die Musterliste prüfen; bei Treffer `status: blocked` zurückgeben und abbrechen.
-2. Nur Markdown oder UTF-8-Text lesen. PDF/Bild benötigen später manuell freigegebene Optional-Backends.
+2. Dokumente lokal lesen. Optionale PDF-/DOCX-/OCR-Backends werden nur lazy geladen und müssen manuell installiert sein;
+   nicht erkennbare Stellen werden markiert, nicht rekonstruiert.
 3. Zusammenfassung über den austauschbaren Summarizer erzeugen.
 4. Zitatstatus bestimmen und Karteikarten erzeugen.
 5. Optional Abschnitte mit `orientation.prioritize_sections(...)` priorisieren.

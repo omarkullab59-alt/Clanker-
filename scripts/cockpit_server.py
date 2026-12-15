@@ -252,7 +252,8 @@ def process_document(filename: str, data: bytes, max_chars: int = 12000) -> dict
         with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
             tmp.write(data)
             tmp_path = Path(tmp.name)
-        text = document.extract_text(tmp_path)
+        extracted = document.extract_document(tmp_path)
+        text = extracted.text
     finally:
         if tmp_path is not None:
             try:
@@ -260,7 +261,7 @@ def process_document(filename: str, data: bytes, max_chars: int = 12000) -> dict
             except OSError:
                 pass
 
-    if text.startswith(("backend <", "datei nicht", "pdf konnte")):
+    if extracted.error or text.startswith(("backend <", "datei nicht", "pdf konnte")):
         return {"status": "error", "filename": safe_name, "message": text}
     text = text.strip()
     if not text:

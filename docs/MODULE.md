@@ -30,11 +30,16 @@ semantischer Graph bzw. Ultron ist für eine spätere Erweiterung vorgesehen.
 
 ## Dokument-Backends
 `skills/studypilot/scripts/document.py::extract_text(path, backend="stub")` liest
-`.md` und `.txt` direkt. Andere Formate liefern zunächst einen Hinweis statt
-Bibliotheken nachzuladen. Ein Backend wird erst aktiviert, wenn seine optionale
-Abhängigkeit manuell installiert und der Adapter implementiert/getestet wurde;
-die Liste steht in `requirements-optional.txt`. Docling ist für PDF->Markdown,
-Tesseract für OCR vorgesehen. Tests und Standardbetrieb bleiben offline.
+`.md` und `.txt` direkt. `extract_document(...)` stellt zusätzlich extrahierte
+Seiten und Hinweise zu unsicherer Erkennung bereit; `chunk_document(...)` teilt
+Text abschnittsweise und erhält bekannte PDF-/manuelle Seitenbezüge. PDF und DOCX
+verwenden `pypdf` bzw. `python-docx` nur per lazy import. Bildbasierte PDFs
+verwenden optional OCRmyPDF, Bilder optional pytesseract und Pillow. Fehlende
+optionale Abhängigkeiten oder unleserliche Stellen werden als klare Hinweise
+zurückgegeben, nicht rekonstruiert. Überschriften, Tabellen und Fußnoten werden
+best-effort erkannt; PDF-Layout und OCR bleiben ausdrücklich unsicher.
+Abhängigkeiten stehen in `requirements-optional.txt`; sie werden nicht automatisch
+installiert. Tests und Standardbetrieb bleiben offline.
 
 ## Pipeline und Prompt-Vorlagen
 `skills/studypilot/scripts/pipeline.py` verbindet Schutzfilter, Text-Stub,
