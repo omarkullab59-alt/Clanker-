@@ -162,3 +162,29 @@ def test_cards_endpoints_roundtrip(base_url, monkeypatch, tmp_path):
     status, tsv = _get(base_url + "/api/cards.tsv")
     assert status == 200
     assert "Was ist X?" in tsv
+
+
+def test_chat_stream_sensitive_is_gated(base_url):
+    status, body = _post(base_url + "/api/chat/stream", {"message": "lösche alles"})
+    assert status == 200
+    assert "needs_confirmation" in body
+    assert "done" in body
+
+
+def test_chat_stream_stub_without_llm(base_url):
+    status, body = _post(base_url + "/api/chat/stream", {"message": "hallo welt"})
+    assert status == 200
+    assert "stub" in body
+    assert "done" in body
+
+
+def test_chat_stream_streams_deltas(base_url, monkeypatch):
+    monkeypatch.setattr(cockpit_server, "llm_enabled", lambda: True)
+    monkeypatch.setattr(
+        cockpit_server, "stream_litellm", lambda *a, **k: iter(["Hal", "lo"])
+    )
+    status, body = _post(base_url + "/api/chat/stream", {"message": "frage-stream-xyz"})
+    assert status == 200
+    assert '"text": "Hal"' in body
+    assert '"text": "lo"' in body
+    assert '"source": "litellm"' in body

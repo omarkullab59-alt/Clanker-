@@ -174,6 +174,55 @@ def ask_litellm(
     return reply
 
 
+def iter_sse_deltas(lines):
+    """Parst eine SSE-Zeilenfolge (LiteLLM stream=true) und liefert Content-Deltas."""
+    for raw in lines:
+        line = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+        line = line.strip()
+        if not line or not line.startswith("data:"):
+            continue
+        data = line[len("data:"):].strip()
+        if data == "[DONE]":
+            break
+        try:
+            chunk = json.loads(data)
+        except json.JSONDecodeError:
+            continue
+        try:
+            delta = chunk["choices"][0].get("delta", {}).get("content")
+        except (KeyError, IndexError, TypeError):
+            delta = None
+        if delta:
+            yield delta
+
+
+def stream_litellm(
+    message: str,
+    timeout: float = 60.0,
+    model: str | None = None,
+    system_prompt: str | None = None,
+):
+    """Streamt die Antwort des LiteLLM-Routers Token für Token (Content-Deltas)."""
+    messages = []
+    if system_prompt:
+        messages.append({"role": "system", "content": system_prompt})
+    messages.append({"role": "user", "content": message})
+    body = json.dumps(
+        {"model": model or LLM_MODEL, "messages": messages, "stream": True}
+    ).encode("utf-8")
+    request = urllib.request.Request(
+        f"{LLM_BASE}/chat/completions",
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {LLM_KEY}",
+        },
+        method="POST",
+    )
+    with _open_upstream(request, timeout=timeout) as response:
+        yield from iter_sse_deltas(response)
+
+
 def cockpit_status() -> dict[str, Any]:
     return {
         "status": "ok",
@@ -510,6 +559,69 @@ class CockpitHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _stream_chat(self, message: str) -> None:
+        """Beantwortet /api/chat/stream als SSE: Gate -> Cache -> Token-Stream."""
+        text = (message or "").strip()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+
+        def event(obj: dict[str, Any]) -> None:
+            self.wfile.write(("data: " + json.dumps(obj, ensure_ascii=False) + "\n\n").encode("utf-8"))
+            self.wfile.flush()
+
+        try:
+            if not text:
+                event({"type": "meta", "status": "invalid", "state": "idle",
+                       "reply": "Nachricht darf nicht leer sein."})
+                event({"type": "done"})
+                return
+            if any(re.search(pattern, text, re.IGNORECASE) for pattern in SENSITIVE_PATTERNS):
+                event({"type": "meta", "status": "needs_confirmation", "state": "alert",
+                       "reply": ("Diese Anfrage kann sicherheitskritisch sein. Es wurde nichts "
+                                 "ausgeführt; ausdrückliche Freigabe ist erforderlich.")})
+                event({"type": "done"})
+                return
+            if not llm_enabled():
+                event({"type": "meta", "status": "ok", "state": "idle", "source": "stub",
+                       "reply": "Lokale Cockpit-Antwort: Anfrage wurde vorbereitet, aber nicht ausgeführt."})
+                event({"type": "done"})
+                return
+
+            import sys as _sys
+            if str(ROOT) not in _sys.path:
+                _sys.path.insert(0, str(ROOT))
+            from scripts import response_cache
+
+            cached = response_cache.lookup(LLM_MODEL, None, text)
+            if cached is not None:
+                event({"type": "meta", "status": "ok", "state": "idle", "source": "cache"})
+                event({"type": "delta", "text": cached})
+                event({"type": "done"})
+                return
+
+            event({"type": "meta", "status": "ok", "state": "idle", "source": "litellm"})
+            parts: list[str] = []
+            try:
+                for delta in stream_litellm(text):
+                    parts.append(delta)
+                    event({"type": "delta", "text": delta})
+            except LLM_ERRORS as error:
+                LOGGER.warning("LLM stream failed (%s)", type(error).__name__)
+                event({"type": "error",
+                       "reply": "Motor gerade nicht erreichbar – Anfrage vorbereitet, aber nicht ausgeführt."})
+                event({"type": "done"})
+                return
+
+            full = "".join(parts).strip()
+            if full:
+                response_cache.store(LLM_MODEL, None, text, full)
+            event({"type": "done"})
+        except (BrokenPipeError, ConnectionError):
+            return  # Client hat die Verbindung getrennt
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         try:
@@ -531,6 +643,7 @@ class CockpitHandler(BaseHTTPRequestHandler):
             "/api/cards",
             "/api/cards.tsv",
             "/api/chat",
+            "/api/chat/stream",
             "/api/upload",
             "/api/web",
         } else "unknown"
@@ -667,6 +780,13 @@ class CockpitHandler(BaseHTTPRequestHandler):
             self._unexpected_error(path, error)
 
     def _handle_post(self, path: str) -> None:
+        if path == "/api/chat/stream":
+            payload = self._read_json()
+            message = payload.get("message")
+            if not isinstance(message, str):
+                raise RequestError(400, "invalid", "message muss ein String sein.")
+            self._stream_chat(message)
+            return
         if path == "/api/chat":
             payload = self._read_json()
             message = payload.get("message")

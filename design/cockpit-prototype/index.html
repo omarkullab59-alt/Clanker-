@@ -482,22 +482,75 @@
     if(busy) return; busy=true;
     document.getElementById("t-run").textContent="1";
     setState("work"); logLine("Anfrage läuft über den freien Anbieter…");
-    fetch("/api/chat", {
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({message:userText})
-    }).then(function(r){return r.json();}).then(function(data){
-      addMsg(data.reply || data.message || "Keine Antwort erhalten.", "c");
-      logLine(data.status==="ok" ? "Antwort erhalten" : (data.state==="alert" ? "Freigabe-Gate aktiv" : "Antwort: "+(data.status||"?")));
-      setState(data.state==="alert" ? "alert" : "idle");
-    }).catch(function(){
-      addMsg("Der lokale Clanker-Dienst ist gerade nicht erreichbar. Es wurde nichts ausgeführt – bitte später erneut versuchen.", "c");
-      logLine("Dienst nicht erreichbar – keine Antwort", true);
-      setState("idle");
-    }).finally(function(){
-      document.getElementById("t-run").textContent="0";
-      busy=false;
-    });
+    function finish(){ document.getElementById("t-run").textContent="0"; busy=false; }
+
+    function fallbackPlain(){
+      fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:userText})})
+        .then(function(r){return r.json();}).then(function(data){
+          addMsg(data.reply||data.message||"Keine Antwort erhalten.","c");
+          logLine(data.status==="ok"?"Antwort erhalten":(data.state==="alert"?"Freigabe-Gate aktiv":"Antwort: "+(data.status||"?")));
+          setState(data.state==="alert"?"alert":"idle");
+        }).catch(function(){
+          addMsg("Der lokale Clanker-Dienst ist gerade nicht erreichbar. Es wurde nichts ausgeführt – bitte später erneut versuchen.","c");
+          logLine("Dienst nicht erreichbar – keine Antwort",true); setState("idle");
+        }).finally(finish);
+    }
+
+    if(!window.fetch || !window.ReadableStream || !window.TextDecoder){ fallbackPlain(); return; }
+
+    var bubble=null, textNode=null, acc="", msgState="idle", started=false;
+    function ensureBubble(){
+      if(bubble) return;
+      bubble=document.createElement("div"); bubble.className="msg c";
+      var w=document.createElement("span"); w.className="who"; w.textContent="CLANKER";
+      textNode=document.createTextNode("");
+      bubble.appendChild(w); bubble.appendChild(textNode); msgs.appendChild(bubble);
+    }
+    function handle(obj){
+      started=true;
+      if(obj.type==="meta"){
+        if(obj.state==="alert"){ msgState="alert"; }
+        if(obj.reply){ ensureBubble(); acc=obj.reply; textNode.data=acc; }
+      } else if(obj.type==="delta"){
+        ensureBubble(); acc+=obj.text; textNode.data=acc; msgs.scrollTop=msgs.scrollHeight;
+      } else if(obj.type==="error"){
+        ensureBubble(); acc=obj.reply||"Fehler."; textNode.data=acc; msgState="idle";
+        logLine("Dienst nicht erreichbar – keine Antwort",true);
+      }
+    }
+
+    fetch("/api/chat/stream",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:userText})})
+      .then(function(res){
+        if(!res.ok || !res.body){ throw new Error("kein Stream"); }
+        var reader=res.body.getReader(), dec=new TextDecoder(), buf="";
+        function pump(){
+          return reader.read().then(function(r){
+            if(r.done){
+              setState(msgState==="alert"?"alert":"idle");
+              if(acc && typeof speak==="function"){ speak(acc); }
+              logLine(msgState==="alert"?"Freigabe-Gate aktiv":"Antwort erhalten");
+              finish(); return;
+            }
+            buf+=dec.decode(r.value,{stream:true});
+            var chunks=buf.split("\n\n"); buf=chunks.pop();
+            chunks.forEach(function(c){
+              c.split("\n").forEach(function(line){
+                line=line.trim(); if(line.indexOf("data:")!==0) return;
+                var p=line.slice(5).trim(); if(!p) return;
+                try{ handle(JSON.parse(p)); }catch(e){}
+              });
+            });
+            return pump();
+          });
+        }
+        return pump();
+      })
+      .catch(function(){
+        if(started){
+          if(!acc){ ensureBubble(); textNode.data="Verbindung unterbrochen – bitte erneut versuchen."; }
+          logLine("Stream abgebrochen",true); setState("idle"); finish();
+        } else { fallbackPlain(); }
+      });
   }
   function sendMessage(v){
     v=(v||"").trim(); if(!v) return;
