@@ -188,3 +188,35 @@ def test_chat_stream_streams_deltas(base_url, monkeypatch):
     assert '"text": "Hal"' in body
     assert '"text": "lo"' in body
     assert '"source": "litellm"' in body
+
+
+def test_knowledge_endpoint_requires_query(base_url):
+    status, body = _post(base_url + "/api/knowledge", {"query": "   "})
+    assert status == 400
+    assert json.loads(body)["status"] == "invalid"
+
+
+def test_knowledge_endpoint_returns_result(base_url, monkeypatch):
+    monkeypatch.setattr(
+        cockpit_server,
+        "cockpit_knowledge",
+        lambda q: {
+            "status": "ok", "source": "wikipedia", "query": q, "title": "X",
+            "summary": "Kurz.", "url": "https://de.wikipedia.org/wiki/X", "results": [],
+        },
+    )
+    status, body = _post(base_url + "/api/knowledge", {"query": "testbegriff"})
+    assert status == 200
+    data = json.loads(body)
+    assert data["status"] == "ok"
+    assert data["summary"] == "Kurz."
+
+
+def test_knowledge_endpoint_error_is_503(base_url, monkeypatch):
+    monkeypatch.setattr(
+        cockpit_server,
+        "cockpit_knowledge",
+        lambda q: {"status": "error", "results": [], "message": "nicht erreichbar"},
+    )
+    status, _ = _post(base_url + "/api/knowledge", {"query": "x"})
+    assert status == 503
