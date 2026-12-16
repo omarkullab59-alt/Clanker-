@@ -52,6 +52,29 @@ Neue Skills werden als Entwurf geprueft:
 5. ausdrueckliche Freigabe
 6. Fremde Skills erst nach separater Freigabe aktivieren
 
+## Kontrollierter Update-Anwender (`scripts/self_update.py`)
+
+`update_guard.py` **entscheidet** nur, ob ein Update freigegeben ist.
+`self_update.py` **wendet** es an – aber ausschließlich, wenn der Guard `ready`
+meldet (Branch `main`, CI bestanden, Backup vorhanden, Freigabe `approved`, nur
+sichere Aktionen). Von sich aus tut es nichts: ohne `--apply` gibt es nur die
+Gate-Bewertung aus.
+
+Ablauf bei Freigabe:
+1. **Backup** (`scripts/backup.sh`)
+2. **Fast-Forward** auf `origin/main` (`git merge --ff-only`; kein Merge-Commit, keine Rewrites)
+3. **Preflight** (`scripts/bootstrap.sh --check`)
+4. **Cockpit-Neustart** (`systemctl --user restart clanker-cockpit`)
+5. **Health-Check** (`/api/status` muss wieder `200` + `ok` liefern)
+
+Schlägt ein Schritt oder der Health-Check fehl, wird **automatisch** auf den
+vorherigen Commit zurückgerollt (`git reset --hard` + Neustart) und der Stand
+ist wie vorher. Aufruf (nur nach deiner Freigabe):
+```
+echo '{"branch":"main","ci_status":"passed","backup_created":true,"confirmation":"approved","proposed_actions":["git_pull"]}' \
+  | python3 scripts/self_update.py --stdin-json --apply
+```
+
 ## Harte Grenzen
 
 - Keine geheimen Werte in Repo oder Commit.
