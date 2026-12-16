@@ -3,6 +3,16 @@
 Fortlaufendes Protokoll (nur Kern). Jeder Eintrag: Datum – was getan – was als Nächstes.
 Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spezifisches gehört nicht hierher.
 
+## Generische n8n-Automationen – 2026-12-16
+- 13:45 – Manuellen Cockpit-Smoke-Test, neutrales Dokument→Karteikarten-Workflow-Gerüst mit Schedule-Trigger sowie
+  wöchentliches Beispiel an `/api/upload` angebunden; alle Workflows bleiben inaktiv und credential-frei.
+- Workflow-Guard prüft sämtliche `workflows/*.json` auf valides JSON, Trigger, Verbindungsziele und private/
+  Credential-Muster. `docs/N8N.md` beschreibt Import, Ausführung, private Overlays und die Loopback-Grenze:
+  n8n im Standard-Docker-Bridge-Netz kann den Host-Cockpit-Loopback nicht erreichen.
+- 13:48 – Gesamte Testsuite: 197 bestanden; `ruff check .`, JSON-Parsing und `git diff --check` erfolgreich.
+- WEITER HIER: Änderungen committen, Branch pushen und PR gegen `main` öffnen; keine Aktivierung, öffentliche
+  Bindung oder Deploy-Aktion.
+
 ## V1.0-C – Robustheit & Sicherheit – 2026-12-15
 - 15:06 – `/api/upload` akzeptiert serverseitig nur PDF/TXT/Markdown bis 15 MiB und
   weist falsche Endungen, Base64 und Größen vor Extraktion zurück. `/api/web` prüft
