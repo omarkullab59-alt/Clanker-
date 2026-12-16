@@ -10,6 +10,7 @@ from pathlib import Path
 try:
     from skills.studypilot.scripts import (
         analysis,
+        compare,
         document,
         flashcards,
         library,
@@ -23,6 +24,7 @@ except ModuleNotFoundError:
         sys.path.insert(0, str(REPOSITORY_ROOT))
     from skills.studypilot.scripts import (
         analysis,
+        compare,
         document,
         flashcards,
         library,
@@ -76,6 +78,24 @@ def search_library(
         query,
         limit=limit,
         database_path=library_path,
+    )
+
+
+def compare_library_documents(
+    document_ids: Iterable[str] | None = None,
+    library_path: str | Path | None = None,
+    synthesize_llm: bool = False,
+    llm_call: AnalysisLLM | None = None,
+    model: str = "groq-free",
+) -> dict[str, object]:
+    """Vergleichsmatrix (+ optionale Synthese) über gespeicherte Dokumente."""
+    ids = None if document_ids is None else list(document_ids)
+    return compare.compare_documents(
+        ids,
+        database_path=library_path,
+        synthesize_llm=synthesize_llm,
+        llm_call=llm_call,
+        model=model,
     )
 
 
