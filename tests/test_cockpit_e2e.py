@@ -222,6 +222,66 @@ def test_knowledge_endpoint_error_is_503(base_url, monkeypatch):
     assert status == 503
 
 
+def test_papers_endpoint_validates_query(base_url):
+    for query in ("   ", 42, "x" * 1001):
+        status, body = _post(base_url + "/api/papers", {"query": query})
+        assert status == 400
+        assert json.loads(body)["status"] == "invalid"
+
+
+def test_papers_endpoint_returns_linked_results(base_url, monkeypatch):
+    monkeypatch.setattr(
+        cockpit_server,
+        "cockpit_papers",
+        lambda query: {
+            "status": "ok",
+            "query": query,
+            "results": [
+                {
+                    "title": "Open Science",
+                    "authors": ["Ada Example"],
+                    "year": 2024,
+                    "doi": "10.1234/example",
+                    "url": "https://arxiv.org/abs/2401.01234",
+                    "abstract": "An example abstract.",
+                }
+            ],
+        },
+    )
+    status, body = _post(base_url + "/api/papers", {"query": "open science"})
+
+    assert status == 200
+    result = json.loads(body)
+    assert result["status"] == "ok"
+    assert result["results"][0]["url"].startswith("https://")
+    assert result["results"][0]["doi"] == "10.1234/example"
+
+
+def test_papers_endpoint_reports_unavailable_sources_as_503(base_url, monkeypatch):
+    monkeypatch.setattr(
+        cockpit_server,
+        "cockpit_papers",
+        lambda _query: {
+            "status": "error",
+            "results": [],
+            "message": "arXiv oder OpenAlex gerade nicht erreichbar.",
+        },
+    )
+    status, body = _post(base_url + "/api/papers", {"query": "open science"})
+
+    assert status == 503
+    assert json.loads(body)["status"] == "error"
+    assert json.loads(body)["results"] == []
+
+
+def test_papers_button_is_available_in_the_cockpit(base_url):
+    status, body = _get(base_url + "/")
+
+    assert status == 200
+    assert 'id="papersbtn"' in body
+    assert "Wissenschaftliche Paper suchen" in body
+
+
 def test_code_endpoint_requires_task_or_code(base_url):
     status, _ = _post(base_url + "/api/code", {})
     assert status == 400

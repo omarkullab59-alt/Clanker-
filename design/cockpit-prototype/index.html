@@ -249,6 +249,7 @@
           <button type="button" id="uploadbtn" class="mic" title="PDF/Text hochladen" aria-label="Datei hochladen">📎</button>
           <button type="button" id="webbtn" class="mic" title="Im Internet suchen" aria-label="Im Internet suchen">🌐</button>
           <button type="button" id="knowbtn" class="mic" title="In Wikipedia nachschlagen" aria-label="In Wikipedia nachschlagen">📖</button>
+          <button type="button" id="papersbtn" class="mic" title="Wissenschaftliche Paper suchen" aria-label="Wissenschaftliche Paper suchen">🎓</button>
           <button type="button" id="codebtn" class="mic" title="Code erzeugen (Ausführen nur auf Bestätigung)" aria-label="Code erzeugen">💻</button>
           <input type="file" id="fileinput" accept=".pdf,.txt,.md" hidden>
           <input id="chatin" autocomplete="off" placeholder="Nachricht an Clanker…" aria-label="Nachricht an Clanker">
@@ -942,6 +943,63 @@
         }).catch(function(){ addMsg("Nachschlagen fehlgeschlagen (Dienst nicht erreichbar).", "c"); logLine("Wikipedia nicht erreichbar", true); setState("idle"); })
         .finally(function(){ busyK=false; btn.disabled=false; btn.style.opacity=""; });
     });
+  })();
+
+  (function setupPapers(){
+   var btn=document.getElementById("papersbtn"), inp=document.getElementById("chatin");
+   if(!btn||!inp){ return; }
+   var busyPapers=false;
+   function appendResults(results){
+     var message=document.createElement("div"); message.className="msg c";
+     var who=document.createElement("span"); who.className="who"; who.textContent="CLANKER";
+     message.appendChild(who);
+     results.forEach(function(paper,index){
+       if(index){ message.appendChild(document.createElement("br")); message.appendChild(document.createElement("br")); }
+       var title=document.createElement("strong");
+       title.textContent=paper.title||"Paper ohne Titel";
+       message.appendChild(title);
+       var details=[(paper.authors||[]).slice(0,3).join(", "),paper.year||paper.published,paper.source].filter(Boolean);
+       if(details.length){ message.appendChild(document.createElement("br")); message.appendChild(document.createTextNode(details.join(" · "))); }
+       var url=paper.url||paper.doi;
+       if(url && /^https?:\/\//i.test(url)){
+         message.appendChild(document.createElement("br"));
+         var link=document.createElement("a"); link.href=url; link.textContent=paper.doi||url;
+         link.target="_blank"; link.rel="noopener noreferrer"; message.appendChild(link);
+       }
+     });
+     msgs.appendChild(message); msgs.scrollTop=msgs.scrollHeight;
+   }
+   btn.addEventListener("click",function(){
+     if(busyPapers){ return; }
+     var query=(inp.value||"").trim();
+     if(!query){ logLine("Paper-Suche: bitte zuerst einen Suchbegriff eingeben"); inp.focus(); return; }
+     inp.value=""; busyPapers=true; btn.disabled=true; btn.style.opacity="0.5";
+     addMsg("🎓 Papers suchen: "+query,"u"); logLine("arXiv + OpenAlex: "+query); setState("work");
+     fetch("/api/papers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:query})})
+       .then(function(response){return response.json();})
+       .then(function(data){
+         if(data.status==="empty"){
+           addMsg("Keine wissenschaftlichen Paper zu dieser Suche gefunden.","c");
+           logLine("arXiv + OpenAlex: keine Treffer"); setState("idle"); return;
+         }
+         if(data.status!=="ok"){
+           addMsg("Paper-Suche nicht möglich: "+(data.message||"Fehler")+".","c");
+           logLine("Paper-Suche: "+(data.message||"Fehler"),true); setState("idle"); return;
+         }
+         var results=data.results||[];
+         if(!results.length){
+           addMsg("Keine wissenschaftlichen Paper zu dieser Suche gefunden.","c");
+           logLine("arXiv + OpenAlex: keine Treffer"); setState("idle"); return;
+         }
+         appendResults(results);
+         logLine(results.length+" Paper mit Quell-Link gefunden"); setState("idle");
+       })
+       .catch(function(){
+         addMsg("Paper-Suche fehlgeschlagen (Dienst nicht erreichbar).","c");
+         logLine("arXiv + OpenAlex nicht erreichbar",true); setState("idle");
+       })
+       .finally(function(){busyPapers=false;btn.disabled=false;btn.style.opacity="";});
+   });
   })();
 
   // ---- Code-Skill (Generieren + gated Ausführen) ----

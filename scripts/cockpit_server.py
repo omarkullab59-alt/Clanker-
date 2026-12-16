@@ -243,6 +243,25 @@ def cockpit_knowledge(query: str) -> dict[str, Any]:
         }
 
 
+def cockpit_papers(query: str) -> dict[str, Any]:
+    """Sucht Papers in arXiv und OpenAlex, immer mit den Quell-Links."""
+    import sys as _sys
+
+    if str(ROOT) not in _sys.path:
+        _sys.path.insert(0, str(ROOT))
+    from scripts import knowledge
+
+    try:
+        return knowledge.papers_lookup(query)
+    except knowledge.KnowledgeError as error:
+        LOGGER.warning("Paper lookup failed (%s)", type(error).__name__)
+        return {
+            "status": "error",
+            "results": [],
+            "message": "arXiv oder OpenAlex gerade nicht erreichbar.",
+        }
+
+
 def cockpit_code(
     task: str | None = None,
     code: str | None = None,
@@ -732,6 +751,7 @@ class CockpitHandler(BaseHTTPRequestHandler):
             "/api/chat",
             "/api/chat/stream",
             "/api/knowledge",
+            "/api/papers",
             "/api/code",
             "/api/upload",
             "/api/web",
@@ -1195,6 +1215,27 @@ class CockpitHandler(BaseHTTPRequestHandler):
             result = cockpit_knowledge(query)
             if result["status"] == "error":
                 self.send_json(503, {"status": "error", "message": result["message"], "results": []})
+                return
+            self.send_json(200, result)
+            return
+        if path == "/api/papers":
+            payload = self._read_json()
+            query = payload.get("query")
+            if not isinstance(query, str) or not query.strip():
+                raise RequestError(400, "invalid", "query muss ein nicht leerer String sein.")
+            query = query.strip()
+            if len(query) > MAX_WEB_QUERY_CHARS:
+                raise RequestError(
+                    400,
+                    "invalid",
+                    f"query darf höchstens {MAX_WEB_QUERY_CHARS} Zeichen enthalten.",
+                )
+            result = cockpit_papers(query)
+            if result["status"] == "error":
+                self.send_json(
+                    503,
+                    {"status": "error", "message": result["message"], "results": []},
+                )
                 return
             self.send_json(200, result)
             return
