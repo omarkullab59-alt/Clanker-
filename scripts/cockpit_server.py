@@ -36,6 +36,7 @@ MAX_JSON_BODY_BYTES = 64 * 1024
 MAX_EXPORT_JSON_BODY_BYTES = 1024 * 1024
 MAX_UPLOAD_REQUEST_BYTES = MAX_UPLOAD_BASE64_CHARS + MAX_JSON_BODY_BYTES
 MAX_WEB_QUERY_CHARS = 1000
+MAX_CODE_TASK_CHARS = 2000
 ALLOWED_UPLOAD_SUFFIXES = {".pdf", ".txt", ".md"}
 MAX_UPSTREAM_ATTEMPTS = 2
 RETRY_BACKOFF_SECONDS = 0.1
@@ -240,6 +241,73 @@ def cockpit_knowledge(query: str) -> dict[str, Any]:
             "results": [],
             "message": "Wissensquelle gerade nicht erreichbar.",
         }
+
+
+def cockpit_code(
+    task: str | None = None,
+    code: str | None = None,
+    language: str | None = None,
+    allow_run: bool = False,
+) -> dict[str, Any]:
+    """Code-Skill im Cockpit: zweistufig und gated (Regel 8 in CLAUDE.md).
+
+    - ``task`` gegeben → Code wird NUR erzeugt, nie automatisch ausgeführt;
+      die Ausführung bleibt als ``needs_confirmation`` offen.
+    - ``code`` gegeben (+ ``allow_run=True``) → genau dieser Code wird gated
+      in der abgesicherten Sandbox ausgeführt.
+    """
+    import sys as _sys
+
+    if str(ROOT) not in _sys.path:
+        _sys.path.insert(0, str(ROOT))
+    from skills.code.scripts import code_skill
+
+    # Stufe 2: genau den gezeigten Code gated ausführen.
+    if code is not None:
+        lang = (language or code_skill.DEFAULT_LANGUAGE).lower()
+        try:
+            execution = code_skill.run_code(code, language=lang, allow_run=allow_run)
+        except ValueError as error:
+            return {"status": "invalid", "message": str(error)}
+        return {"status": "ok", "language": lang, "code": code, "execution": execution}
+
+    # Stufe 1: aus einer Aufgabe erzeugen (ohne Lauf).
+    if not llm_enabled():
+        return {
+            "status": "unavailable",
+            "message": "Motor gerade nicht erreichbar – kein Code erzeugt.",
+        }
+    try:
+        generated = code_skill.generate_code(task or "", language=language)
+    except ValueError as error:
+        return {"status": "invalid", "message": str(error)}
+    except LLM_ERRORS as error:
+        LOGGER.warning("Code generation failed (%s)", type(error).__name__)
+        return {
+            "status": "unavailable",
+            "message": "Motor gerade nicht erreichbar – kein Code erzeugt.",
+        }
+
+    if generated["status"] != "ok" or not generated["code"]:
+        return {
+            "status": "error",
+            "message": "Konnte keinen Code erzeugen.",
+            "language": generated["language"],
+        }
+
+    # Erzeugen zeigt immer nur den Plan – Lauf bleibt gated.
+    execution = code_skill.run_code(
+        generated["code"],
+        language=generated["language"],
+        allow_run=False,
+    )
+    return {
+        "status": "ok",
+        "language": generated["language"],
+        "task": generated["task"],
+        "code": generated["code"],
+        "execution": execution,
+    }
 
 
 def cockpit_status() -> dict[str, Any]:
@@ -664,6 +732,7 @@ class CockpitHandler(BaseHTTPRequestHandler):
             "/api/chat",
             "/api/chat/stream",
             "/api/knowledge",
+            "/api/code",
             "/api/upload",
             "/api/web",
         } else "unknown"
@@ -1126,6 +1195,42 @@ class CockpitHandler(BaseHTTPRequestHandler):
             result = cockpit_knowledge(query)
             if result["status"] == "error":
                 self.send_json(503, {"status": "error", "message": result["message"], "results": []})
+                return
+            self.send_json(200, result)
+            return
+        if path == "/api/code":
+            payload = self._read_json()
+            task = payload.get("task")
+            code = payload.get("code")
+            language = payload.get("language")
+            if language is not None and not isinstance(language, str):
+                raise RequestError(400, "invalid", "language muss ein String sein.")
+            allow_run = payload.get("allow_run", False)
+            if not isinstance(allow_run, bool):
+                raise RequestError(400, "invalid", "allow_run muss ein Boolean sein.")
+            if code is not None:
+                if not isinstance(code, str) or not code.strip():
+                    raise RequestError(400, "invalid", "code muss ein nicht leerer String sein.")
+                if len(code) > MAX_CODE_TASK_CHARS * 10:
+                    raise RequestError(400, "invalid", "code ist zu lang.")
+                result = cockpit_code(code=code, language=language or None, allow_run=allow_run)
+            else:
+                if not isinstance(task, str) or not task.strip():
+                    raise RequestError(400, "invalid", "task muss ein nicht leerer String sein.")
+                task = task.strip()
+                if len(task) > MAX_CODE_TASK_CHARS:
+                    raise RequestError(
+                        400, "invalid", f"task darf höchstens {MAX_CODE_TASK_CHARS} Zeichen enthalten."
+                    )
+                result = cockpit_code(task=task, language=language or None)
+            if result["status"] == "invalid":
+                self.send_json(400, {"status": "invalid", "message": result["message"]})
+                return
+            if result["status"] == "unavailable":
+                self.send_json(503, {"status": "unavailable", "message": result["message"]})
+                return
+            if result["status"] == "error":
+                self.send_json(422, {"status": "error", "message": result["message"]})
                 return
             self.send_json(200, result)
             return
