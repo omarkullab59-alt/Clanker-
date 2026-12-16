@@ -280,3 +280,48 @@ def test_papers_button_is_available_in_the_cockpit(base_url):
     assert status == 200
     assert 'id="papersbtn"' in body
     assert "Wissenschaftliche Paper suchen" in body
+
+
+def test_code_endpoint_requires_task_or_code(base_url):
+    status, _ = _post(base_url + "/api/code", {})
+    assert status == 400
+
+
+def test_code_endpoint_generate_is_gated(base_url, monkeypatch):
+    monkeypatch.setattr(
+        cockpit_server,
+        "cockpit_code",
+        lambda task=None, code=None, language=None, allow_run=False: {
+            "status": "ok",
+            "language": "python",
+            "task": task,
+            "code": "print(1)",
+            "execution": {"status": "needs_confirmation", "safety": {"blocked": False, "findings": []}},
+        },
+    )
+    status, body = _post(base_url + "/api/code", {"task": "sag hallo"})
+    assert status == 200
+    data = json.loads(body)
+    assert data["execution"]["status"] == "needs_confirmation"
+    assert "stdout" not in data["execution"]
+
+
+def test_code_endpoint_runs_exact_code_when_confirmed(base_url):
+    status, body = _post(
+        base_url + "/api/code",
+        {"code": "print(6*7)", "language": "python", "allow_run": True},
+    )
+    assert status == 200
+    data = json.loads(body)
+    assert data["execution"]["status"] == "ok"
+    assert data["execution"]["stdout"].strip() == "42"
+
+
+def test_code_endpoint_blocks_dangerous_code(base_url):
+    status, body = _post(
+        base_url + "/api/code",
+        {"code": "import os\nos.system('echo hi')", "language": "python", "allow_run": True},
+    )
+    assert status == 200
+    data = json.loads(body)
+    assert data["execution"]["status"] == "blocked"

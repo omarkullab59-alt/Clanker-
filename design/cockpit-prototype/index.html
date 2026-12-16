@@ -250,6 +250,7 @@
           <button type="button" id="webbtn" class="mic" title="Im Internet suchen" aria-label="Im Internet suchen">🌐</button>
           <button type="button" id="knowbtn" class="mic" title="In Wikipedia nachschlagen" aria-label="In Wikipedia nachschlagen">📖</button>
           <button type="button" id="papersbtn" class="mic" title="Wissenschaftliche Paper suchen" aria-label="Wissenschaftliche Paper suchen">🎓</button>
+          <button type="button" id="codebtn" class="mic" title="Code erzeugen (Ausführen nur auf Bestätigung)" aria-label="Code erzeugen">💻</button>
           <input type="file" id="fileinput" accept=".pdf,.txt,.md" hidden>
           <input id="chatin" autocomplete="off" placeholder="Nachricht an Clanker…" aria-label="Nachricht an Clanker">
           <button type="submit" class="send">SENDEN</button>
@@ -999,6 +1000,79 @@
        })
        .finally(function(){busyPapers=false;btn.disabled=false;btn.style.opacity="";});
    });
+  })();
+
+  // ---- Code-Skill (Generieren + gated Ausführen) ----
+  (function setupCode(){
+    var btn=document.getElementById("codebtn"), inp=document.getElementById("chatin");
+    if(!btn||!inp){ return; }
+    var busyC=false;
+    function lock(on){ busyC=on; btn.disabled=on; btn.style.opacity=on?"0.5":""; }
+
+    function safetyLine(safety){
+      if(!safety||!safety.findings||!safety.findings.length){ return "Sicherheits-Scan: keine Funde."; }
+      var cats={}; safety.findings.forEach(function(f){ cats[f.category]=(cats[f.category]||0)+1; });
+      var parts=Object.keys(cats).map(function(k){ return k+" ("+cats[k]+")"; });
+      return (safety.blocked?"⛔ blockierende Funde: ":"⚠ Hinweise: ")+parts.join(", ");
+    }
+
+    function addExec(ex){
+      if(!ex){ return; }
+      if(ex.status==="needs_confirmation"){ return; }
+      var head;
+      if(ex.status==="ok"){ head="✅ Ausgeführt (Code "+ex.returncode+")"; }
+      else if(ex.status==="error"){ head="⚠ Lauf mit Fehler (Code "+ex.returncode+")"; }
+      else if(ex.status==="timeout"){ head="⏱ Zeitlimit überschritten – abgebrochen"; }
+      else if(ex.status==="blocked"){ head="⛔ Lauf blockiert (gefährliche Muster)"; }
+      else if(ex.status==="compile_error"){ head="⚠ Kompilierfehler"; }
+      else if(ex.status==="unavailable"){ head="Sprache auf dem Server nicht verfügbar: "+((ex.missing||[]).join(", ")); }
+      else { head="Ausführung: "+ex.status; }
+      var out=(ex.stdout||"").trim(), err=(ex.stderr||"").trim();
+      var text=head; if(out){ text+="\n\n"+out; } if(err){ text+="\n\n[stderr]\n"+err; }
+      addMsg(text, "c");
+      logLine("Code-Ausführung: "+ex.status, ex.status!=="ok");
+      setState("idle");
+    }
+
+    function showCode(d){
+      var text=(d.language||"code").toUpperCase()+" – erzeugt (noch nicht ausgeführt)\n\n"+d.code+"\n\n"+safetyLine(d.execution&&d.execution.safety);
+      var m=document.createElement("div"); m.className="msg c";
+      var w=document.createElement("span"); w.className="who"; w.textContent="CLANKER";
+      m.appendChild(w); m.appendChild(document.createTextNode(text));
+      var blocked=d.execution&&d.execution.safety&&d.execution.safety.blocked;
+      var run=document.createElement("button");
+      run.type="button"; run.className="send"; run.style.marginTop="10px"; run.style.display="block";
+      run.textContent=blocked?"▶ Trotz Warnung ausführen":"▶ Ausführen (bestätigen)";
+      run.addEventListener("click", function(){
+        if(busyC){ return; }
+        run.disabled=true; run.style.opacity="0.5"; lock(true);
+        logLine("Code-Ausführung bestätigt"); setState("work");
+        fetch("/api/code",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({code:d.code, language:d.language, allow_run:true})})
+          .then(function(r){return r.json();}).then(function(res){
+            if(res.status!=="ok"){ addMsg("Ausführung nicht möglich: "+(res.message||"Fehler")+".","c"); setState("idle"); return; }
+            addExec(res.execution);
+          }).catch(function(){ addMsg("Ausführung fehlgeschlagen (Dienst nicht erreichbar).","c"); logLine("Code-Dienst nicht erreichbar",true); setState("idle"); })
+          .finally(function(){ lock(false); });
+      });
+      m.appendChild(run);
+      msgs.appendChild(m); msgs.scrollTop=msgs.scrollHeight;
+    }
+
+    btn.addEventListener("click", function(){
+      if(busyC){ return; }
+      var q=(inp.value||"").trim();
+      if(!q){ logLine("Code: bitte zuerst eine Aufgabe eingeben"); inp.focus(); return; }
+      inp.value=""; lock(true);
+      addMsg("💻 Code-Aufgabe: "+q, "u"); logLine("Code erzeugen: "+q); setState("work");
+      fetch("/api/code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({task:q})})
+        .then(function(r){return r.json();}).then(function(d){
+          if(d.status==="unavailable"){ addMsg((d.message||"Motor nicht erreichbar."),"c"); logLine("Code: Motor nicht erreichbar",true); setState("idle"); return; }
+          if(d.status!=="ok"){ addMsg("Konnte keinen Code erzeugen: "+(d.message||"Fehler")+".","c"); logLine("Code: "+(d.message||"Fehler"),true); setState("idle"); return; }
+          showCode(d); logLine("Code erzeugt – Ausführung wartet auf Bestätigung"); setState("idle");
+        }).catch(function(){ addMsg("Code erzeugen fehlgeschlagen (Dienst nicht erreichbar).","c"); logLine("Code-Dienst nicht erreichbar",true); setState("idle"); })
+        .finally(function(){ lock(false); });
+    });
   })();
 
   // ---- Reel-/Swipe-Lernmodus ----
