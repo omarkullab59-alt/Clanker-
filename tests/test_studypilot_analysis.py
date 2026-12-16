@@ -156,3 +156,52 @@ def test_analysis_rejects_non_free_model_before_calling_llm():
     else:
         raise AssertionError("Paid model should be rejected.")
     assert not called
+
+
+def test_analyze_document_parallel_matches_sequential():
+    source = DocumentContent(
+        (DocumentPage(7, "A result. B result. C result. D result. E result. F result."),)
+    )
+    payload = _blank_analysis()
+    payload["executive_summary"] = "Teilsummary."
+
+    def fake_llm(prompt):
+        if "DOKUMENTAUSSCHNITT:" in prompt:
+            return json.dumps(payload)
+        return "Zusammengeführte Summary."
+
+    sequential = analysis.analyze_document(
+        source, llm_call=fake_llm, model="gemini-free", chunk_size=10, max_workers=1
+    )
+    parallel = analysis.analyze_document(
+        source, llm_call=fake_llm, model="gemini-free", chunk_size=10, max_workers=4
+    )
+    assert parallel == sequential
+
+
+def test_analyze_document_runs_chunks_concurrently():
+    import threading
+    import time
+
+    source = DocumentContent(
+        (DocumentPage(7, "A. B. C. D. E. F. G. H. I. J. K. L."),)
+    )
+    payload = _blank_analysis()
+    lock = threading.Lock()
+    state = {"active": 0, "max": 0}
+
+    def fake_llm(prompt):
+        if "DOKUMENTAUSSCHNITT:" not in prompt:
+            return "Summary."
+        with lock:
+            state["active"] += 1
+            state["max"] = max(state["max"], state["active"])
+        time.sleep(0.03)
+        with lock:
+            state["active"] -= 1
+        return json.dumps(payload)
+
+    analysis.analyze_document(
+        source, llm_call=fake_llm, model="gemini-free", chunk_size=8, max_workers=3
+    )
+    assert state["max"] >= 2  # mehrere Chunks liefen gleichzeitig
