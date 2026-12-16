@@ -19,6 +19,15 @@ API:
 
 - `GET /api/status` liefert eine neutrale Statusübersicht.
 - `POST /api/chat` erwartet `{"message":"..."}` und antwortet lokal.
+- `POST /api/analyze` analysiert einen Upload (`filename`, `content_base64`) oder lädt
+  die gespeicherte Analyse mit `document_id`; Ausgabe enthält die zwölf Abschnitte.
+- `GET /api/library` listet gespeicherte Dokumente; `GET /api/library/search?q=...`
+  sucht Metadaten und Volltext; `GET /api/library/<document_id>` ruft einen Eintrag ab.
+- `POST /api/compare` erwartet optional `{"document_ids":["…","…"]}` und liefert
+  die gespeicherte Vergleichsmatrix ohne Modellaufruf.
+- `POST /api/export` erzeugt Analyse- oder Matrix-Downloads als Markdown, DOCX oder
+  PDF. DOCX (`python-docx`) und PDF (`reportlab`) werden nur bei Bedarf importiert;
+  fehlt ein Extra, meldet der Endpunkt `not_available`.
 - Sichere Nachrichten liefern `status: ok`.
 - Lösch-/Deploy-/Merge-/öffentliche-Port-Anfragen liefern `needs_confirmation`; es erfolgt keine Ausführung.
 

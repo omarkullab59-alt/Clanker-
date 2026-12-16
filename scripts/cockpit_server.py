@@ -19,7 +19,7 @@ from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlencode, urlparse
+from urllib.parse import parse_qs, unquote, urlencode, urlparse
 
 LLM_ERRORS = (
     urllib.error.URLError,
@@ -33,6 +33,7 @@ LLM_ERRORS = (
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 MAX_UPLOAD_BASE64_CHARS = 4 * ((MAX_UPLOAD_BYTES + 2) // 3)
 MAX_JSON_BODY_BYTES = 64 * 1024
+MAX_EXPORT_JSON_BODY_BYTES = 1024 * 1024
 MAX_UPLOAD_REQUEST_BYTES = MAX_UPLOAD_BASE64_CHARS + MAX_JSON_BODY_BYTES
 MAX_WEB_QUERY_CHARS = 1000
 ALLOWED_UPLOAD_SUFFIXES = {".pdf", ".txt", ".md"}
@@ -42,6 +43,7 @@ CLIENT_SOCKET_TIMEOUT_SECONDS = 10.0
 
 ROOT = Path(__file__).resolve().parents[1]
 COCKPIT_FILE = ROOT / "design" / "cockpit-prototype" / "index.html"
+LIBRARY_DATABASE = ROOT / "data" / "studypilot-library.sqlite3"
 LOOPBACK_HOST = "127.0.0.1"
 LOGGER = logging.getLogger(__name__)
 
@@ -212,6 +214,47 @@ def _studypilot():
     return document, flashcards, studypilot_guard
 
 
+def _study_library_tools():
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from skills.studypilot.scripts import analysis, compare, export, library
+
+    return analysis, compare, export, library
+
+
+def _decode_document_upload(payload: dict[str, Any]) -> tuple[str, bytes]:
+    name = payload.get("filename")
+    encoded = payload.get("content_base64")
+    if not isinstance(name, str) or not isinstance(encoded, str):
+        raise RequestError(
+            400,
+            "invalid",
+            "filename und content_base64 sind erforderlich.",
+        )
+    if not name.strip() or len(name) > 255 or any(ord(char) < 32 for char in name):
+        raise RequestError(400, "invalid", "filename ist ungültig.")
+    safe_name = Path(name.replace("\\", "/")).name
+    if Path(safe_name).suffix.casefold() not in ALLOWED_UPLOAD_SUFFIXES:
+        raise RequestError(
+            400,
+            "invalid",
+            "Nur Dateien mit der Endung .pdf, .txt oder .md sind erlaubt.",
+        )
+    if len(encoded) > MAX_UPLOAD_BASE64_CHARS:
+        raise RequestError(413, "invalid", "Datei zu groß (max. 15 MiB).")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError):
+        raise RequestError(
+            400,
+            "invalid",
+            "content_base64 ist kein gültiges Base64.",
+        ) from None
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise RequestError(413, "invalid", "Datei zu groß (max. 15 MiB).")
+    return safe_name, data
+
+
 def summarize_document(text: str) -> str:
     """Fasst Dokumenttext über den freien Motor zusammen und schlägt Karteikarten vor."""
     if not llm_enabled():
@@ -344,6 +387,7 @@ def process_document(
     full_analysis: bool = False,
     analysis_model: str = "gemini-free",
     analysis_llm: Callable[[str], str] | None = None,
+    save_cards: bool = True,
 ) -> dict[str, Any]:
     """Prüft, extrahiert, fasst zusammen und analysiert optional lokal."""
     safe_name = Path(filename.replace("\\", "/")).name or "upload"
@@ -397,7 +441,8 @@ def process_document(
     citation_status = "zitat_vorhanden" if guard.has_citation(text) else "unbestätigt"
     summary = summarize_document(text[:max_chars])
     cards = flashcards.text_to_cards(summary)
-    add_cards(cards)
+    if save_cards:
+        add_cards(cards)
     result: dict[str, Any] = {
         "status": "ok",
         "filename": safe_name,
@@ -443,13 +488,13 @@ class CockpitHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
         try:
-            self._handle_get(path)
+            self._handle_get(parsed.path, parse_qs(parsed.query, keep_blank_values=True))
         except RequestError as error:
             self._api_error(error)
         except Exception as error:  # noqa: BLE001 - sanitize unexpected API failures
-            self._unexpected_error(path, error)
+            self._unexpected_error(parsed.path, error)
 
     def _api_error(self, error: RequestError) -> None:
         self.send_json(
@@ -473,7 +518,8 @@ class CockpitHandler(BaseHTTPRequestHandler):
         )
         self.send_json(500, {"status": "error", "message": "Interner Serverfehler."})
 
-    def _handle_get(self, path: str) -> None:
+    def _handle_get(self, path: str, query: dict[str, list[str]] | None = None) -> None:
+        query = query or {}
         if path == "/api/status":
             self.send_json(200, cockpit_status())
             return
@@ -489,6 +535,55 @@ class CockpitHandler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
+            return
+        if path in {"/api/library", "/api/library/search"}:
+            _analysis, _compare, _export, library = _study_library_tools()
+            raw_limit = query.get("limit", ["100" if path == "/api/library" else "20"])[-1]
+            try:
+                limit = int(raw_limit)
+            except ValueError as error:
+                raise RequestError(400, "invalid", "limit muss eine Zahl sein.") from error
+            if not 1 <= limit <= 100:
+                raise RequestError(400, "invalid", "limit muss zwischen 1 und 100 liegen.")
+            search_query = query.get("query", query.get("q", [""]))[-1].strip()
+            if len(search_query) > 500:
+                raise RequestError(
+                    400,
+                    "invalid",
+                    "Suchanfrage darf höchstens 500 Zeichen enthalten.",
+                )
+            if path.endswith("/search") or search_query:
+                documents = library.search_documents(
+                    search_query,
+                    limit=limit,
+                    database_path=LIBRARY_DATABASE,
+                )
+                self.send_json(
+                    200,
+                    {"status": "ok", "documents": documents, "count": len(documents)},
+                )
+            else:
+                documents = library.list_documents(
+                    limit=limit,
+                    database_path=LIBRARY_DATABASE,
+                )
+                self.send_json(
+                    200,
+                    {"status": "ok", "documents": documents, "count": len(documents)},
+                )
+            return
+        if path.startswith("/api/library/"):
+            document_id = unquote(path.removeprefix("/api/library/"))
+            if not document_id or "/" in document_id or len(document_id) > 128:
+                raise RequestError(400, "invalid", "document_id ist ungültig.")
+            _analysis, _compare, _export, library = _study_library_tools()
+            document = library.get_document(
+                document_id,
+                database_path=LIBRARY_DATABASE,
+            )
+            if document is None:
+                raise RequestError(404, "not_found", "Dokument nicht gefunden.")
+            self.send_json(200, {"status": "ok", "document": document})
             return
         if path not in ("", "/"):
             self.send_json(
@@ -568,25 +663,7 @@ class CockpitHandler(BaseHTTPRequestHandler):
                 max_bytes=MAX_UPLOAD_REQUEST_BYTES,
                 size_error="Datei zu groß (max. 15 MiB).",
             )
-            name = payload.get("filename")
-            b64 = payload.get("content_base64")
-            if not isinstance(name, str) or not isinstance(b64, str):
-                raise RequestError(
-                    400,
-                    "invalid",
-                    "filename und content_base64 sind erforderlich.",
-                )
-            if not name.strip() or len(name) > 255 or any(ord(char) < 32 for char in name):
-                raise RequestError(400, "invalid", "filename ist ungültig.")
-            safe_name = Path(name.replace("\\", "/")).name
-            if Path(safe_name).suffix.casefold() not in ALLOWED_UPLOAD_SUFFIXES:
-                raise RequestError(
-                    400,
-                    "invalid",
-                    "Nur Dateien mit der Endung .pdf, .txt oder .md sind erlaubt.",
-                )
-            if len(b64) > MAX_UPLOAD_BASE64_CHARS:
-                raise RequestError(413, "invalid", "Datei zu groß (max. 15 MiB).")
+            safe_name, data = _decode_document_upload(payload)
             full_analysis = payload.get("full_analysis", False)
             if not isinstance(full_analysis, bool):
                 raise RequestError(
@@ -594,16 +671,6 @@ class CockpitHandler(BaseHTTPRequestHandler):
                     "invalid",
                     "full_analysis muss ein Boolean sein.",
                 )
-            try:
-                data = base64.b64decode(b64, validate=True)
-            except (ValueError, TypeError):
-                raise RequestError(
-                    400,
-                    "invalid",
-                    "content_base64 ist kein gültiges Base64.",
-                ) from None
-            if len(data) > MAX_UPLOAD_BYTES:
-                raise RequestError(413, "invalid", "Datei zu groß (max. 15 MiB).")
             result = process_document(
                 safe_name,
                 data,
@@ -624,7 +691,235 @@ class CockpitHandler(BaseHTTPRequestHandler):
                     },
                 )
                 return
+            if full_analysis and result.get("analysis_status") != "ok":
+                self.send_json(
+                    503,
+                    {
+                        "status": "error",
+                        "message": result.get(
+                            "analysis_error",
+                            "Die vollständige Analyse ist nicht verfügbar.",
+                        ),
+                        "filename": result.get("filename", safe_name),
+                    },
+                )
+                return
             self.send_json(200, result)
+            return
+        if path == "/api/analyze":
+            payload = self._read_json(
+                max_bytes=MAX_UPLOAD_REQUEST_BYTES,
+                size_error="Datei zu groß (max. 15 MiB).",
+            )
+            document_id = payload.get("document_id")
+            if document_id is not None:
+                if (
+                    not isinstance(document_id, str)
+                    or not document_id.strip()
+                    or len(document_id) > 128
+                ):
+                    raise RequestError(400, "invalid", "document_id ist ungültig.")
+                analysis_module, _compare, _export, library = _study_library_tools()
+                saved = library.get_document(
+                    document_id.strip(),
+                    database_path=LIBRARY_DATABASE,
+                )
+                if saved is None:
+                    raise RequestError(404, "not_found", "Dokument nicht gefunden.")
+                result = saved.get("analysis")
+                if not isinstance(result, dict) or any(
+                    section not in result for section in analysis_module.SECTION_ORDER
+                ):
+                    raise RequestError(
+                        422,
+                        "error",
+                        "Für dieses Bibliotheksdokument liegt keine vollständige 12-teilige Analyse vor.",
+                    )
+                try:
+                    markdown = analysis_module.to_markdown(result)
+                except analysis_module.AnalysisError as error:
+                    raise RequestError(422, "error", str(error)) from error
+                self.send_json(
+                    200,
+                    {
+                        "status": "ok",
+                        "document_id": document_id.strip(),
+                        "filename": saved.get("title") or document_id.strip(),
+                        "analysis_status": "ok",
+                        "analysis": result,
+                        "analysis_markdown": markdown,
+                    },
+                )
+                return
+
+            safe_name, data = _decode_document_upload(payload)
+            model = payload.get("analysis_model", "gemini-free")
+            analysis_module, _compare, _export, _library = _study_library_tools()
+            if (
+                not isinstance(model, str)
+                or model not in analysis_module.ALLOWED_MODELS
+            ):
+                raise RequestError(
+                    400,
+                    "invalid",
+                    "analysis_model muss gemini-free oder groq-free sein.",
+                )
+            result = process_document(
+                safe_name,
+                data,
+                full_analysis=True,
+                analysis_model=model,
+                save_cards=False,
+            )
+            if result.get("status") != "ok":
+                status_code = {
+                    "invalid": 400,
+                    "blocked": 403,
+                    "error": 422,
+                }.get(result.get("status"), 422)
+                self.send_json(
+                    status_code,
+                    {
+                        "status": result.get("status", "error"),
+                        "message": result.get("message", "Analyse fehlgeschlagen."),
+                        "filename": result.get("filename", safe_name),
+                    },
+                )
+                return
+            if result.get("analysis_status") != "ok":
+                self.send_json(
+                    503,
+                    {
+                        "status": "error",
+                        "message": result.get(
+                            "analysis_error",
+                            "Die vollständige Analyse ist nicht verfügbar.",
+                        ),
+                        "filename": result.get("filename", safe_name),
+                    },
+                )
+                return
+            self.send_json(200, result)
+            return
+        if path == "/api/compare":
+            payload = self._read_json()
+            document_ids = payload.get("document_ids")
+            if document_ids is not None and (
+                not isinstance(document_ids, list)
+                or any(not isinstance(item, str) or not item.strip() for item in document_ids)
+            ):
+                raise RequestError(
+                    400,
+                    "invalid",
+                    "document_ids muss eine Liste nicht leerer Strings sein.",
+                )
+            if document_ids is not None and len(set(document_ids)) < 2:
+                raise RequestError(
+                    400,
+                    "invalid",
+                    "Für einen Vergleich müssen mindestens zwei verschiedene Dokumente gewählt werden.",
+                )
+            _analysis, compare_module, _export, _library = _study_library_tools()
+            try:
+                result = compare_module.compare_library_documents(
+                    document_ids,
+                    database_path=LIBRARY_DATABASE,
+                )
+            except compare_module.CompareError as error:
+                is_missing = "nicht gefunden" in str(error)
+                raise RequestError(
+                    404 if is_missing else 400,
+                    "not_found" if is_missing else "invalid",
+                    str(error),
+                ) from error
+            self.send_json(200, result)
+            return
+        if path == "/api/export":
+            payload = self._read_json(max_bytes=MAX_EXPORT_JSON_BODY_BYTES)
+            kind = payload.get("kind")
+            file_format = payload.get("format")
+            if not isinstance(kind, str) or kind not in {"analysis", "comparison"}:
+                raise RequestError(400, "invalid", "kind muss analysis oder comparison sein.")
+            if (
+                not isinstance(file_format, str)
+                or file_format not in {"md", "docx", "pdf"}
+            ):
+                raise RequestError(400, "invalid", "format muss md, docx oder pdf sein.")
+            analysis_module, compare_module, export_module, library = _study_library_tools()
+            try:
+                if kind == "analysis":
+                    analysis_value = payload.get("analysis")
+                    document_id = payload.get("document_id")
+                    if document_id is not None:
+                        if not isinstance(document_id, str) or not document_id.strip():
+                            raise RequestError(400, "invalid", "document_id ist ungültig.")
+                        saved = library.get_document(
+                            document_id.strip(),
+                            database_path=LIBRARY_DATABASE,
+                        )
+                        if saved is None:
+                            raise RequestError(404, "not_found", "Dokument nicht gefunden.")
+                        analysis_value = saved.get("analysis")
+                    if not isinstance(analysis_value, dict):
+                        raise RequestError(
+                            400,
+                            "invalid",
+                            "analysis muss ein Analyse-JSON-Objekt enthalten.",
+                        )
+                    markdown = export_module.analysis_to_markdown(analysis_value)
+                    basename = "literatur-analyse"
+                else:
+                    matrix = payload.get("matrix")
+                    document_ids = payload.get("document_ids")
+                    if matrix is None and document_ids is not None:
+                        if (
+                            not isinstance(document_ids, list)
+                            or any(not isinstance(item, str) or not item.strip() for item in document_ids)
+                            or len(set(document_ids)) < 2
+                        ):
+                            raise RequestError(
+                                400,
+                                "invalid",
+                                "document_ids muss mindestens zwei verschiedene Dokumente enthalten.",
+                            )
+                        try:
+                            compared = compare_module.compare_library_documents(
+                                document_ids,
+                                database_path=LIBRARY_DATABASE,
+                            )
+                        except compare_module.CompareError as error:
+                            is_missing = "nicht gefunden" in str(error)
+                            raise RequestError(
+                                404 if is_missing else 400,
+                                "not_found" if is_missing else "invalid",
+                                str(error),
+                            ) from error
+                        matrix = compared["matrix"]
+                    if not isinstance(matrix, list) or any(
+                        not isinstance(row, dict) for row in matrix
+                    ):
+                        raise RequestError(
+                            400,
+                            "invalid",
+                            "matrix muss eine Liste von Vergleichszeilen sein.",
+                        )
+                    markdown = export_module.comparison_to_markdown(matrix)
+                    basename = "literatur-vergleich"
+                artifact = export_module.render_export(markdown, file_format)
+            except export_module.ExportDependencyError as error:
+                raise RequestError(501, "not_available", str(error)) from error
+            except (export_module.ExportError, analysis_module.AnalysisError) as error:
+                raise RequestError(400, "invalid", str(error)) from error
+            self.send_response(200)
+            self.send_header("Content-Type", artifact.content_type)
+            self.send_header(
+                "Content-Disposition",
+                f'attachment; filename="{basename}.{artifact.extension}"',
+            )
+            self.send_header("Content-Length", str(len(artifact.content)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(artifact.content)
             return
         if path == "/api/web":
             payload = self._read_json()

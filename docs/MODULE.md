@@ -57,6 +57,15 @@ Vorlagen, keine automatisch ausgeführten Prompts.
 `workflows/weekly-update-template.json` ist ein inaktives, manuell auslösbares
 n8n-Gerüst mit Platzhaltern für neue Dateien, Zusammenfassung und Karten.
 
+## Analyse-Cockpit und Export
+Das Loopback-Cockpit stellt die gespeicherte StudyPilot-Bibliothek lesend bereit:
+Liste, Volltextsuche, Dokumentabruf und eine modellfreie Vergleichsmatrix. Eine
+Hochlade-Analyse liefert die zwölf strukturierten Abschnitte; Zitate und
+Literaturangaben behalten ihren Prüfstatus, nicht bestätigte Belege bleiben als
+„unsicher“ markiert. Markdown ist eingebaut; DOCX und PDF werden bei Bedarf über
+optionale Abhängigkeiten exportiert. Fehlt eine Abhängigkeit, meldet der API-Endpunkt
+den Ausfall klar, statt einen Erfolg vorzutäuschen.
+
 ## Zukuenftige Web-/Computer-Andockung
 `skills/web/` stellt validierte, reine Platzhalter fuer Web-Suche und Seitenaufruf bereit;
 `skills/computer/` ist ein Befehlsstub, der niemals ausfuehrt. Gefaehrliche Muster werden

@@ -145,3 +145,16 @@ def compare_documents(
         result["synthesis"] = synthesize(rows, llm_call=llm_call, model=model)
         result["synthesis_source"] = "llm"
     return result
+
+
+def compare_library_documents(
+    document_ids: Sequence[str] | None = None,
+    *,
+    database_path: object = None,
+) -> dict[str, Any]:
+    """Compare saved library documents without invoking a model."""
+    return compare_documents(
+        document_ids,
+        database_path=database_path,
+        synthesize_llm=False,
+    )

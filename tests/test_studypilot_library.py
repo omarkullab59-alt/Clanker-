@@ -116,3 +116,12 @@ def test_saving_same_document_id_updates_entry_and_appends_history(tmp_path):
         database_path=database,
     )
     assert updated_hit[0]["page_number"] == 4
+
+
+def test_read_operations_do_not_create_or_modify_a_library_database(tmp_path):
+    database = tmp_path / "missing.sqlite3"
+
+    assert library.list_documents(database_path=database) == []
+    assert library.search_documents("query", database_path=database) == []
+    assert library.get_document("missing", database_path=database) is None
+    assert not database.exists()

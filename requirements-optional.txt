@@ -4,6 +4,7 @@ docling
 # Direkte, optionale Textextraktion aus PDF und DOCX
 pypdf
 python-docx
+reportlab
 
 # Optionale lokale semantische Suche (Modell-Cache bleibt in data/)
 sentence-transformers
