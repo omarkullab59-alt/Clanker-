@@ -1,0 +1,170 @@
+{
+  "name": "Clanker Document to Flashcards",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a8f3a70c-6042-4c47-98de-e1d1acbd0001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "a8f3a70c-6042-4c47-98de-e1d1acbd0002",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 500]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a8f3a70c-6042-4c47-98de-e1d1acbd0003",
+              "name": "filename",
+              "value": "clanker-neutral-example.txt",
+              "type": "string"
+            },
+            {
+              "id": "a8f3a70c-6042-4c47-98de-e1d1acbd0004",
+              "name": "content_base64",
+              "value": "V2Fzc2VyOiBFaW5lIGZhcmItIHVuZCBnZXJ1Y2hsb3NlIEZsw7xzc2lna2VpdC4KVmVyZHVuc3R1bmc6IMOcYmVyZ2FuZyBlaW5lciBGbMO8c3NpZ2tlaXQgaW4gZWluZW4gZ2FzZsO2cm1pZ2VuIFp1c3RhbmQuCg==",
+              "type": "string"
+            },
+            {
+              "id": "a8f3a70c-6042-4c47-98de-e1d1acbd0005",
+              "name": "outputPath",
+              "value": "{{OUTPUT_DIR}}/clanker-cards.tsv",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a8f3a70c-6042-4c47-98de-e1d1acbd0006",
+      "name": "Workflow Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [500, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:18790/api/upload",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { filename: $json.filename, content_base64: $json.content_base64 } }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "a8f3a70c-6042-4c47-98de-e1d1acbd0007",
+      "name": "Upload to Clanker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $input.first().json;\nif (result.status !== 'ok') {\n  throw new Error(result.message || 'Clanker konnte das Beispieldokument nicht verarbeiten.');\n}\nif (typeof result.cards_tsv !== 'string') {\n  throw new Error('Clanker-Antwort enthält kein cards_tsv-Feld.');\n}\nconst outputPath = $('Workflow Settings').first().json.outputPath;\nif (typeof outputPath !== 'string' || outputPath.includes('{{OUTPUT_DIR}}')) {\n  throw new Error('Vor dem Ausführen im Knoten Workflow Settings den Platzhalter {{OUTPUT_DIR}} durch einen beschreibbaren Pfad ersetzen.');\n}\nconst cards = Array.isArray(result.cards) ? result.cards : [];\nreturn [{\n  json: { status: 'ok', outputPath, cards_count: cards.length, citation_status: result.citation_status },\n  binary: {\n    data: {\n      data: Buffer.from(result.cards_tsv, 'utf8').toString('base64'),\n      fileName: 'clanker-cards.tsv',\n      fileExtension: 'tsv',\n      mimeType: 'text/tab-separated-values'\n    }\n  }\n}];"
+      },
+      "id": "a8f3a70c-6042-4c47-98de-e1d1acbd0008",
+      "name": "Validate and Prepare TSV",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1020, 400]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $json.outputPath }}",
+        "dataPropertyName": "data"
+      },
+      "id": "a8f3a70c-6042-4c47-98de-e1d1acbd0009",
+      "name": "Write TSV File",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [1280, 400]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Workflow Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Schedule": {
+      "main": [
+        [
+          {
+            "node": "Workflow Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Settings": {
+      "main": [
+        [
+          {
+            "node": "Upload to Clanker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Clanker": {
+      "main": [
+        [
+          {
+            "node": "Validate and Prepare TSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Prepare TSV": {
+      "main": [
+        [
+          {
+            "node": "Write TSV File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "00000000-0000-0000-0000-000000000005",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

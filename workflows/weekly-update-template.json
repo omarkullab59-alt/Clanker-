@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {},
-      "id": "weekly-manual-trigger",
+      "id": "c0b3e340-b1f6-4c86-a7de-0ea0294bf001",
       "name": "Manuell starten",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -11,52 +11,128 @@
     },
     {
       "parameters": {
-        "jsCode": "return [{ json: { files: [], note: 'Platzhalter: neue Dateien hier bereitstellen.' } }];"
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [1],
+              "triggerAtHour": 9
+            }
+          ]
+        }
       },
-      "id": "weekly-new-files",
-      "name": "Neue Dateien",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [460, 300]
+      "id": "c0b3e340-b1f6-4c86-a7de-0ea0294bf002",
+      "name": "Wöchentlich",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 500]
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first().json;\nreturn [{ json: { ...input, summary: 'Platzhalter: Zusammenfassung hier ergänzen.' } }];"
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c0b3e340-b1f6-4c86-a7de-0ea0294bf003",
+              "name": "filename",
+              "value": "clanker-neutral-example.txt",
+              "type": "string"
+            },
+            {
+              "id": "c0b3e340-b1f6-4c86-a7de-0ea0294bf004",
+              "name": "content_base64",
+              "value": "V2Fzc2VyOiBFaW5lIGZhcmItIHVuZCBnZXJ1Y2hsb3NlIEZsw7xzc2lna2VpdC4KVmVyZHVuc3R1bmc6IMOcYmVyZ2FuZyBlaW5lciBGbMO8c3NpZ2tlaXQgaW4gZWluZW4gZ2FzZsO2cm1pZ2VuIFp1c3RhbmQuCg==",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
       },
-      "id": "weekly-summarize",
-      "name": "Zusammenfassen",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [680, 300]
+      "id": "c0b3e340-b1f6-4c86-a7de-0ea0294bf005",
+      "name": "Neutrales Beispieldokument",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [500, 400]
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first().json;\nreturn [{ json: { ...input, cards: [], note: 'Platzhalter: Karten hier vorbereiten.' } }];"
+        "method": "POST",
+        "url": "http://127.0.0.1:18790/api/upload",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { filename: $json.filename, content_base64: $json.content_base64 } }}",
+        "options": {
+          "timeout": 120000
+        }
       },
-      "id": "weekly-cards",
-      "name": "Karten",
+      "id": "c0b3e340-b1f6-4c86-a7de-0ea0294bf006",
+      "name": "Dokument an Clanker senden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $input.first().json;\nif (result.status !== 'ok') {\n  throw new Error(result.message || 'Clanker konnte das Beispieldokument nicht verarbeiten.');\n}\nif (typeof result.cards_tsv !== 'string') {\n  throw new Error('Clanker-Antwort enthält kein cards_tsv-Feld.');\n}\nreturn [{ json: { status: 'ok', filename: result.filename, summary: result.summary, citation_status: result.citation_status, cards_count: Array.isArray(result.cards) ? result.cards.length : 0, cards_tsv: result.cards_tsv } }];"
+      },
+      "id": "c0b3e340-b1f6-4c86-a7de-0ea0294bf007",
+      "name": "Zusammenfassung und Karten prüfen",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [900, 300]
+      "position": [1020, 400]
     }
   ],
   "pinData": {},
   "connections": {
     "Manuell starten": {
-      "main": [[{"node": "Neue Dateien", "type": "main", "index": 0}]]
+      "main": [
+        [
+          {
+            "node": "Neutrales Beispieldokument",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "Neue Dateien": {
-      "main": [[{"node": "Zusammenfassen", "type": "main", "index": 0}]]
+    "Wöchentlich": {
+      "main": [
+        [
+          {
+            "node": "Neutrales Beispieldokument",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "Zusammenfassen": {
-      "main": [[{"node": "Karten", "type": "main", "index": 0}]]
+    "Neutrales Beispieldokument": {
+      "main": [
+        [
+          {
+            "node": "Dokument an Clanker senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dokument an Clanker senden": {
+      "main": [
+        [
+          {
+            "node": "Zusammenfassung und Karten prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "00000000-0000-0000-0000-000000000002",
+  "versionId": "00000000-0000-0000-0000-000000000004",
   "meta": {
     "templateCredsSetupCompleted": true
   },
