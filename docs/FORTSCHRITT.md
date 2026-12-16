@@ -8,7 +8,8 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
   Quell-Links ergänzt; Cockpit-Endpunkt `/api/papers` validiert Suchanfragen und meldet Quellenfehler mit HTTP 503.
 - Offline-Tests decken XML/JSON-Parsing, leere und fehlerhafte Ergebnisse, Deduplizierung sowie HTTP-Fehlerpfade ab.
 - 16:42 – Gesamte Testsuite: 241 bestanden; `ruff check .` und `git diff --check` erfolgreich.
-- WEITER HIER: Änderungen committen, Branch pushen und PR gegen `main` öffnen; nicht mergen oder deployen.
+- PR #34 gegen `main` eröffnet.
+- WEITER HIER: CI und Review prüfen; nicht mergen oder deployen.
 
 ## Generische n8n-Automationen – 2026-12-16
 - 13:45 – Manuellen Cockpit-Smoke-Test, neutrales Dokument→Karteikarten-Workflow-Gerüst mit Schedule-Trigger sowie
