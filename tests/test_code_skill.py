@@ -108,12 +108,12 @@ def test_run_code_reports_runtime_error():
 
 @pytest.mark.skipif(not _HAS_PY, reason="python3 nicht vorhanden")
 def test_run_code_timeout():
+    # Wanduhr-Timeout (1s) soll vor dem CPU-Limit (Default 5s) greifen.
     result = cs.run_code(
         "while True:\n    pass",
         "python",
         allow_run=True,
         timeout=1.0,
-        cpu_seconds=1,
     )
     assert result["status"] == "timeout"
 
@@ -171,3 +171,78 @@ def test_solve_stays_gated_by_default():
     out = cs.solve("sag hallo", language="python", llm_call=_stub_llm)
     assert out["status"] == "needs_confirmation"
     assert out["execution"]["status"] == "needs_confirmation"
+
+
+# --- Test-getriebene Schleife ---------------------------------------------
+
+
+class _SeqLLM:
+    """Gibt nacheinander die vorgegebenen Code-Snippets als Codeblock zurueck."""
+
+    def __init__(self, codes):
+        self.codes = codes
+        self.calls = 0
+
+    def __call__(self, message, model, system_prompt):
+        code = self.codes[min(self.calls, len(self.codes) - 1)]
+        self.calls += 1
+        return "```python\n" + code + "\n```"
+
+
+def test_solve_with_tests_empty_tests_raises():
+    with pytest.raises(ValueError):
+        cs.solve_with_tests("x", "   ", llm_call=_SeqLLM(["print(1)"]), allow_run=True)
+
+
+def test_solve_with_tests_gated_by_default():
+    out = cs.solve_with_tests(
+        "addiere", "assert add(2,3)==5", llm_call=_SeqLLM(["def add(a,b): return a+b"])
+    )
+    assert out["status"] == "needs_confirmation"
+    assert out["execution"]["status"] == "needs_confirmation"
+    assert out["rounds"] == []
+
+
+@pytest.mark.skipif(not _HAS_PY, reason="python3 nicht vorhanden")
+def test_solve_with_tests_passes_first_round():
+    out = cs.solve_with_tests(
+        "addiere",
+        "assert add(2,3)==5",
+        llm_call=_SeqLLM(["def add(a,b):\n    return a+b"]),
+        allow_run=True,
+    )
+    assert out["status"] == "passed"
+    assert out["attempts"] == 1
+
+
+@pytest.mark.skipif(not _HAS_PY, reason="python3 nicht vorhanden")
+def test_solve_with_tests_fixes_on_second_round():
+    llm = _SeqLLM(["def add(a,b):\n    return a-b", "def add(a,b):\n    return a+b"])
+    out = cs.solve_with_tests("addiere", "assert add(2,3)==5", llm_call=llm, allow_run=True)
+    assert out["status"] == "passed"
+    assert out["attempts"] == 2
+    assert out["rounds"][0]["status"] == "error"
+    assert out["rounds"][1]["status"] == "ok"
+
+
+@pytest.mark.skipif(not _HAS_PY, reason="python3 nicht vorhanden")
+def test_solve_with_tests_fails_after_max_rounds():
+    llm = _SeqLLM(["def add(a,b):\n    return a-b"])  # bleibt falsch
+    out = cs.solve_with_tests(
+        "addiere", "assert add(2,3)==5", llm_call=llm, allow_run=True, max_rounds=2
+    )
+    assert out["status"] == "failed"
+    assert out["attempts"] == 2
+
+
+def test_solve_with_tests_blocks_dangerous_code():
+    llm = _SeqLLM(["import os\nos.system('echo hi')"])
+    out = cs.solve_with_tests("x", "assert True", llm_call=llm, allow_run=True)
+    assert out["status"] == "failed"
+    assert out["rounds"][0]["status"] == "blocked"
+
+
+def test_revise_code_strips_fences():
+    llm = _SeqLLM(["def add(a,b):\n    return a+b"])
+    fixed = cs.revise_code("addiere", "def add(a,b): return a-b", "AssertionError", llm_call=llm)
+    assert "return a+b" in fixed
