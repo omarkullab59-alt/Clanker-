@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 USER_AGENT = "Clanker/1.0 (open-source Lernassistent; https://github.com/omarkullab59-alt/Clanker-)"
-ARXIV_ENDPOINT = "https://export.arxiv.org/api/query"
+ARXIV_ENDPOINT = "http://export.arxiv.org/api/query"
 OPENALEX_ENDPOINT = "https://api.openalex.org/works"
 OPENALEX_MAILTO = "clanker@example.org"
 ATOM_NAMESPACE = "{http://www.w3.org/2005/Atom}"
@@ -90,13 +90,13 @@ def _openalex_abstract(inverted_index: Any) -> str:
 
 def arxiv_search(
     query: str,
-    *,
-    limit: int = 5,
-    timeout: float = 15.0,
     opener: Opener | None = None,
+    max_results: int = 3,
+    *,
+    timeout: float = 15.0,
 ) -> list[dict[str, Any]]:
     """Sucht die offizielle arXiv-Atom-API und liefert Treffer samt Quell-Link."""
-    clean, result_limit = _paper_query(query, limit)
+    clean, result_limit = _paper_query(query, max_results)
     url = ARXIV_ENDPOINT + "?" + urlencode(
         {
             "search_query": f"all:{clean}",
@@ -135,18 +135,19 @@ def arxiv_search(
         published = _text(entry.find(f"{ATOM_NAMESPACE}published"))
         authors = [
             _text(author.find(f"{ATOM_NAMESPACE}name"))
-            for author in entry.findall(f"{ATOM_NAMESPACE}author")
+            for author in entry.findall(f"{ATOM_NAMESPACE}author")[:3]
         ]
         authors = [author for author in authors if author]
         doi = _text(entry.find(f"{ARXIV_NAMESPACE}doi"))
+        summary = _text(entry.find(f"{ATOM_NAMESPACE}summary"))
         results.append(
             {
                 "title": title,
                 "authors": authors,
-                "year": int(published[:4]) if published[:4].isdigit() else None,
+                "published": published,
                 "doi": doi or None,
                 "url": alternate_link,
-                "summary": _text(entry.find(f"{ATOM_NAMESPACE}summary")),
+                "summary": summary[:500] + ("…" if len(summary) > 500 else ""),
                 "source": "arxiv",
                 "sources": ["arxiv"],
             }
@@ -156,14 +157,14 @@ def arxiv_search(
 
 def openalex_search(
     query: str,
-    *,
-    limit: int = 5,
-    timeout: float = 15.0,
     opener: Opener | None = None,
+    max_results: int = 3,
+    *,
+    timeout: float = 15.0,
     mailto: str = OPENALEX_MAILTO,
 ) -> list[dict[str, Any]]:
     """Sucht OpenAlex Works (kostenlos, ohne Key) mit polite-pool-mailto-Parameter."""
-    clean, result_limit = _paper_query(query, limit)
+    clean, result_limit = _paper_query(query, max_results)
     url = OPENALEX_ENDPOINT + "?" + urlencode(
         {"search": clean, "per-page": result_limit, "mailto": mailto}
     )
@@ -186,9 +187,11 @@ def openalex_search(
         if not isinstance(title, str) or not title.strip():
             continue
         authorships = work.get("authorships") or []
+        if not isinstance(authorships, list):
+            authorships = []
         authors = [
             authorship.get("author", {}).get("display_name", "")
-            for authorship in authorships
+            for authorship in authorships[:3]
             if isinstance(authorship, dict)
             and isinstance(authorship.get("author"), dict)
             and authorship["author"].get("display_name")
@@ -201,10 +204,20 @@ def openalex_search(
             else None
         )
         openalex_url = work.get("id")
-        url = landing_url or doi or openalex_url
+        url = doi or openalex_url or landing_url
         if not isinstance(url, str) or not url.strip():
             continue
         year = work.get("publication_year")
+        primary_source = (
+            primary_location.get("source")
+            if isinstance(primary_location, dict)
+            else None
+        )
+        venue = (
+            primary_source.get("display_name")
+            if isinstance(primary_source, dict)
+            else None
+        )
         results.append(
             {
                 "title": title.strip(),
@@ -212,6 +225,7 @@ def openalex_search(
                 "year": year if isinstance(year, int) else None,
                 "doi": doi if isinstance(doi, str) and doi.strip() else None,
                 "url": url,
+                "venue": venue or "",
                 "abstract": _openalex_abstract(work.get("abstract_inverted_index")),
                 "source": "openalex",
                 "sources": ["openalex"],
@@ -223,21 +237,21 @@ def openalex_search(
 def papers_lookup(
     query: str,
     *,
-    limit: int = 5,
+    max_results: int = 3,
     timeout: float = 15.0,
     opener: Opener | None = None,
     mailto: str = OPENALEX_MAILTO,
 ) -> dict[str, Any]:
     """Sucht arXiv und OpenAlex, vereinigt Treffer und dedupliziert Titel/DOI."""
-    clean, result_limit = _paper_query(query, limit)
+    clean, result_limit = _paper_query(query, max_results)
     arxiv_results = arxiv_search(
-        clean, limit=result_limit, timeout=timeout, opener=opener
+        clean, opener=opener, max_results=result_limit, timeout=timeout
     )
     openalex_results = openalex_search(
         clean,
-        limit=result_limit,
-        timeout=timeout,
         opener=opener,
+        max_results=result_limit,
+        timeout=timeout,
         mailto=mailto,
     )
     results: list[dict[str, Any]] = []
@@ -267,8 +281,6 @@ def papers_lookup(
             if not existing.get(field) and paper.get(field):
                 existing[field] = paper[field]
         existing["sources"] = sorted(set(existing["sources"] + paper["sources"]))
-        if paper["source"] not in existing["source"].split(","):
-            existing["source"] = ",".join(existing["sources"])
         if doi_key:
             by_doi[doi_key] = existing
         if title_key:
@@ -278,6 +290,7 @@ def papers_lookup(
         paper.setdefault("doi", None)
     return {
         "status": "ok" if results else "empty",
+        "source": "papers",
         "query": clean,
         "results": results,
         "message": "" if results else "Keine arXiv- oder OpenAlex-Treffer gefunden.",

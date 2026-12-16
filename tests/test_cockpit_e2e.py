@@ -272,3 +272,11 @@ def test_papers_endpoint_reports_unavailable_sources_as_503(base_url, monkeypatc
     assert status == 503
     assert json.loads(body)["status"] == "error"
     assert json.loads(body)["results"] == []
+
+
+def test_papers_button_is_available_in_the_cockpit(base_url):
+    status, body = _get(base_url + "/")
+
+    assert status == 200
+    assert 'id="papersbtn"' in body
+    assert "Wissenschaftliche Paper suchen" in body

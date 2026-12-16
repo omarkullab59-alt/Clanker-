@@ -683,6 +683,7 @@ class CockpitHandler(BaseHTTPRequestHandler):
             "/api/chat",
             "/api/chat/stream",
             "/api/knowledge",
+            "/api/papers",
             "/api/upload",
             "/api/web",
         } else "unknown"

@@ -6,9 +6,11 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 ## Papersuche arXiv + OpenAlex – 2026-12-16
 - 16:42 – Offizielle arXiv-Atom- und OpenAlex-Works-Suche mit injizierbarem Opener, DOI-/Titel-Deduplizierung und
   Quell-Links ergänzt; Cockpit-Endpunkt `/api/papers` validiert Suchanfragen und meldet Quellenfehler mit HTTP 503.
-- Offline-Tests decken XML/JSON-Parsing, leere und fehlerhafte Ergebnisse, Deduplizierung sowie HTTP-Fehlerpfade ab.
-- 16:42 – Gesamte Testsuite: 241 bestanden; `ruff check .` und `git diff --check` erfolgreich.
-- PR #34 gegen `main` eröffnet.
+- 17:06 – Suchfunktionen auf klare Ergebnisfelder (bis zu drei Autor:innen, Abstract/Publikationsdatum/Verlag)
+  abgestimmt; Cockpit zeigt Paper-Ergebnisse samt anklickbaren Quell-Links.
+- Offline-Tests decken XML/JSON-Parsing, gekürzte Abstracts, leere und fehlerhafte Antworten, Deduplizierung sowie
+  HTTP-Validierungs-/503-Pfade ab. Gesamtsuite: 240 bestanden; Ruff erfolgreich.
+- PR #34 gegen `main` erweitert.
 - WEITER HIER: CI und Review prüfen; nicht mergen oder deployen.
 
 ## Generische n8n-Automationen – 2026-12-16
