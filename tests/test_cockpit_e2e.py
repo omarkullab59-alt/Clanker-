@@ -140,10 +140,12 @@ def test_web_requires_query(base_url):
 def test_web_without_key_is_graceful(base_url, monkeypatch):
     monkeypatch.setattr(cockpit_server, "web_enabled", lambda: False)
     status, body = _post(base_url + "/api/web", {"query": "Testfrage"})
-    assert status == 200
+    # Nicht eingerichtet -> ehrlicher Fehler mit 503 (kein vorgetäuschter Erfolg).
+    assert status == 503
     data = json.loads(body)
     assert data["status"] == "error"
     assert data["sources"] == []
+    assert "BRAVE_API_KEY" in data["message"]
 
 
 def test_cards_endpoints_roundtrip(base_url, monkeypatch, tmp_path):
