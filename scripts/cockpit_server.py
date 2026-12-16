@@ -223,6 +223,25 @@ def stream_litellm(
         yield from iter_sse_deltas(response)
 
 
+def cockpit_knowledge(query: str) -> dict[str, Any]:
+    """Schlägt in offiziellen Wissensquellen nach (Start: Wikipedia), mit Quell-Link."""
+    import sys as _sys
+
+    if str(ROOT) not in _sys.path:
+        _sys.path.insert(0, str(ROOT))
+    from scripts import knowledge
+
+    try:
+        return knowledge.lookup(query)
+    except knowledge.KnowledgeError as error:
+        LOGGER.warning("Knowledge lookup failed (%s)", type(error).__name__)
+        return {
+            "status": "error",
+            "results": [],
+            "message": "Wissensquelle gerade nicht erreichbar.",
+        }
+
+
 def cockpit_status() -> dict[str, Any]:
     return {
         "status": "ok",
@@ -644,6 +663,7 @@ class CockpitHandler(BaseHTTPRequestHandler):
             "/api/cards.tsv",
             "/api/chat",
             "/api/chat/stream",
+            "/api/knowledge",
             "/api/upload",
             "/api/web",
         } else "unknown"
@@ -1090,6 +1110,22 @@ class CockpitHandler(BaseHTTPRequestHandler):
                         "sources": result.get("sources", []),
                     },
                 )
+                return
+            self.send_json(200, result)
+            return
+        if path == "/api/knowledge":
+            payload = self._read_json()
+            query = payload.get("query")
+            if not isinstance(query, str) or not query.strip():
+                raise RequestError(400, "invalid", "query muss ein nicht leerer String sein.")
+            query = query.strip()
+            if len(query) > MAX_WEB_QUERY_CHARS:
+                raise RequestError(
+                    400, "invalid", f"query darf höchstens {MAX_WEB_QUERY_CHARS} Zeichen enthalten."
+                )
+            result = cockpit_knowledge(query)
+            if result["status"] == "error":
+                self.send_json(503, {"status": "error", "message": result["message"], "results": []})
                 return
             self.send_json(200, result)
             return
