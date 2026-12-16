@@ -3,6 +3,13 @@
 Fortlaufendes Protokoll (nur Kern). Jeder Eintrag: Datum – was getan – was als Nächstes.
 Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spezifisches gehört nicht hierher.
 
+## Papersuche arXiv + OpenAlex – 2026-12-16
+- 16:42 – Offizielle arXiv-Atom- und OpenAlex-Works-Suche mit injizierbarem Opener, DOI-/Titel-Deduplizierung und
+  Quell-Links ergänzt; Cockpit-Endpunkt `/api/papers` validiert Suchanfragen und meldet Quellenfehler mit HTTP 503.
+- Offline-Tests decken XML/JSON-Parsing, leere und fehlerhafte Ergebnisse, Deduplizierung sowie HTTP-Fehlerpfade ab.
+- 16:42 – Gesamte Testsuite: 241 bestanden; `ruff check .` und `git diff --check` erfolgreich.
+- WEITER HIER: Änderungen committen, Branch pushen und PR gegen `main` öffnen; nicht mergen oder deployen.
+
 ## Generische n8n-Automationen – 2026-12-16
 - 13:45 – Manuellen Cockpit-Smoke-Test, neutrales Dokument→Karteikarten-Workflow-Gerüst mit Schedule-Trigger sowie
   wöchentliches Beispiel an `/api/upload` angebunden; alle Workflows bleiben inaktiv und credential-frei.
