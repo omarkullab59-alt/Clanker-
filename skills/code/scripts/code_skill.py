@@ -443,3 +443,121 @@ def solve(
         "code": generated["code"],
         "execution": execution,
     }
+
+
+# --- Test-getriebene Schleife --------------------------------------------
+
+_REVISE_SYSTEM_PROMPT = (
+    "Du bist ein praeziser Programmier-Assistent. Dir werden Code und die "
+    "Fehlermeldung seines Testlaufs gegeben. Gib den KORRIGIERTEN, vollstaendigen "
+    "Code als genau einen Codeblock zurueck, ohne Erklaerung. Kein Netzzugriff, "
+    "keine destruktiven Datei- oder Systembefehle."
+)
+
+
+def _combine(code: str, tests: str) -> str:
+    """Haengt die Tests an den Code (ein gemeinsames Quelldokument)."""
+    return code.rstrip() + "\n\n" + tests.lstrip()
+
+
+def revise_code(
+    task: str,
+    code: str,
+    error: str,
+    language: str = DEFAULT_LANGUAGE,
+    llm_call=None,
+    model: str | None = None,
+) -> str:
+    """Bittet den (injizierbaren) LLM um eine korrigierte Fassung nach einem Fehler."""
+    caller = llm_call or _default_llm_call
+    prompt = (
+        f"Sprache: {language}\nAufgabe: {task}\n\n"
+        f"Aktueller Code:\n{code}\n\n"
+        f"Fehler beim Testlauf:\n{error}\n\n"
+        "Gib den korrigierten, vollstaendigen Code zurueck."
+    )
+    raw = caller(prompt, model, _REVISE_SYSTEM_PROMPT)
+    return strip_code_fences(raw)
+
+
+def solve_with_tests(
+    task: str,
+    tests: str,
+    language: str | None = None,
+    llm_call=None,
+    model: str | None = None,
+    allow_run: bool = False,
+    max_rounds: int = 3,
+    timeout: float = 5.0,
+) -> dict:
+    """Test-getriebene Schleife: erzeugen -> Tests in der Sandbox -> bei Fehler ueberarbeiten.
+
+    ``tests`` wird an den erzeugten Code gehaengt und mitausgefuehrt (z. B. ``assert``-
+    Zeilen). Gate: Ohne ``allow_run=True`` wird nichts ausgefuehrt; es kommt nur die
+    erste Generierung als ``needs_confirmation`` zurueck. Mit Bestaetigung laeuft die
+    Schleife bis die Tests bestehen oder ``max_rounds`` erreicht ist.
+    """
+    if not isinstance(tests, str) or not tests.strip():
+        raise ValueError("tests darf nicht leer sein")
+    if max_rounds < 1:
+        raise ValueError("max_rounds muss >= 1 sein")
+
+    generated = generate_code(task, language=language, llm_call=llm_call, model=model)
+    if generated["status"] != "ok":
+        return {"status": "generation_failed", "generation": generated}
+    lang = generated["language"]
+    code = generated["code"]
+
+    if not allow_run:
+        execution = run_code(_combine(code, tests), language=lang, allow_run=False)
+        return {
+            "status": "needs_confirmation",
+            "language": lang,
+            "task": generated["task"],
+            "code": code,
+            "execution": execution,
+            "rounds": [],
+        }
+
+    rounds: list[dict] = []
+    last_exec: dict | None = None
+    for attempt in range(1, max_rounds + 1):
+        last_exec = run_code(_combine(code, tests), language=lang, allow_run=True, timeout=timeout)
+        rounds.append(
+            {
+                "attempt": attempt,
+                "status": last_exec["status"],
+                "returncode": last_exec.get("returncode"),
+            }
+        )
+        if last_exec["status"] == "ok":
+            return {
+                "status": "passed",
+                "language": lang,
+                "task": generated["task"],
+                "code": code,
+                "attempts": attempt,
+                "rounds": rounds,
+                "execution": last_exec,
+            }
+        # Blockiert oder Sprache fehlt -> kein Nachbessern moeglich.
+        if last_exec["status"] in {"blocked", "unavailable"}:
+            break
+        if attempt < max_rounds:
+            error = (last_exec.get("stderr") or last_exec.get("status") or "")[:4000]
+            revised = revise_code(
+                generated["task"], code, error, language=lang, llm_call=llm_call, model=model
+            )
+            if not revised:
+                break
+            code = revised
+
+    return {
+        "status": "failed",
+        "language": lang,
+        "task": generated["task"],
+        "code": code,
+        "attempts": len(rounds),
+        "rounds": rounds,
+        "execution": last_exec,
+    }
