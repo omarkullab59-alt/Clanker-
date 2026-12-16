@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from skills.studypilot.scripts.document import (
     DocumentContent,
@@ -766,13 +767,38 @@ def merge_chunk_analyses(
     return merged
 
 
+def _run_chunk_analyses(
+    prompts: Sequence[str],
+    *,
+    llm_call: LLMCall | None,
+    model: str,
+    max_workers: int,
+) -> list[dict[str, object]]:
+    """Analysiert Chunk-Prompts – beschränkt parallel (rate-limit-schonend), Reihenfolge bleibt."""
+    workers = max(1, min(int(max_workers or 1), len(prompts)))
+    if workers == 1 or len(prompts) <= 1:
+        return [_parse_response(_call_model(prompt, llm_call, model)) for prompt in prompts]
+
+    results: list[dict[str, object] | None] = [None] * len(prompts)
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        future_to_index = {
+            executor.submit(_call_model, prompt, llm_call, model): index
+            for index, prompt in enumerate(prompts)
+        }
+        for future in as_completed(future_to_index):
+            index = future_to_index[future]
+            results[index] = _parse_response(future.result())
+    return [partial for partial in results if partial is not None]
+
+
 def analyze_document(
     document: DocumentContent,
     llm_call: LLMCall | None = None,
     model: str = "gemini-free",
     chunk_size: int = 4000,
+    max_workers: int = 3,
 ) -> dict[str, object]:
-    """Analysiert seitenbezogene Chunks und prüft Zitate und Belege."""
+    """Analysiert seitenbezogene Chunks (beschränkt parallel) und prüft Zitate und Belege."""
     if document.error:
         raise AnalysisError("Dokumentextraktion fehlgeschlagen; Analyse abgebrochen.")
     if model not in ALLOWED_MODELS:
@@ -783,10 +809,10 @@ def analyze_document(
     if not chunks:
         raise AnalysisError("Kein auswertbarer Text im Dokument vorhanden.")
 
-    partials = []
-    for chunk in chunks:
-        prompt = build_chunk_prompt(chunk.text, chunk.page_numbers)
-        partials.append(_parse_response(_call_model(prompt, llm_call, model)))
+    prompts = [build_chunk_prompt(chunk.text, chunk.page_numbers) for chunk in chunks]
+    partials = _run_chunk_analyses(
+        prompts, llm_call=llm_call, model=model, max_workers=max_workers
+    )
     merged = merge_chunk_analyses(partials, llm_call=llm_call, model=model)
     return verify_analysis(merged, document)
 
