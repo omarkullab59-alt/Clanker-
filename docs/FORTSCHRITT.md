@@ -10,8 +10,8 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
   Credential-Muster. `docs/N8N.md` beschreibt Import, Ausführung, private Overlays und die Loopback-Grenze:
   n8n im Standard-Docker-Bridge-Netz kann den Host-Cockpit-Loopback nicht erreichen.
 - 13:48 – Gesamte Testsuite: 197 bestanden; `ruff check .`, JSON-Parsing und `git diff --check` erfolgreich.
-- WEITER HIER: Änderungen committen, Branch pushen und PR gegen `main` öffnen; keine Aktivierung, öffentliche
-  Bindung oder Deploy-Aktion.
+- PR #27 gegen `main` eröffnet; keine Aktivierung, öffentliche Bindung oder Deploy-Aktion.
+- WEITER HIER: CI und Review prüfen; nicht mergen oder deployen.
 
 ## V1.0-C – Robustheit & Sicherheit – 2026-12-15
 - 15:06 – `/api/upload` akzeptiert serverseitig nur PDF/TXT/Markdown bis 15 MiB und
