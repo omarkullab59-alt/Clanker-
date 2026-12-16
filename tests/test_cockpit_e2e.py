@@ -62,7 +62,7 @@ def test_index_page_is_served(base_url):
     status, body = _get(base_url + "/")
     assert status == 200
     assert "CLANKER" in body
-    assert 'id="core3d"' in body
+    assert 'id="msgs"' in body
 
 
 def test_status_reports_real_fields(base_url):
