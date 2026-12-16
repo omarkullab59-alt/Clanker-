@@ -125,15 +125,32 @@ def ask_litellm(
     timeout: float = 30.0,
     model: str | None = None,
     system_prompt: str | None = None,
+    use_cache: bool = True,
 ) -> str:
-    """Leitet die Nachricht an den lokalen LiteLLM-Router weiter und gibt die Antwort zurück."""
+    """Leitet die Nachricht an den lokalen LiteLLM-Router weiter und gibt die Antwort zurück.
+
+    Mit ``use_cache`` werden identische Anfragen (model, system_prompt, message) aus dem
+    lokalen Antwort-Cache beantwortet – sofort und ohne Tokens.
+    """
+    effective_model = model or LLM_MODEL
+    if use_cache:
+        import sys as _sys
+
+        if str(ROOT) not in _sys.path:
+            _sys.path.insert(0, str(ROOT))
+        from scripts import response_cache
+
+        cached = response_cache.lookup(effective_model, system_prompt, message)
+        if cached is not None:
+            return cached
+
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
     messages.append({"role": "user", "content": message})
     body = json.dumps(
         {
-            "model": model or LLM_MODEL,
+            "model": effective_model,
             "messages": messages,
         }
     ).encode("utf-8")
@@ -148,7 +165,13 @@ def ask_litellm(
     )
     with _open_upstream(request, timeout=timeout) as response:
         payload = json.loads(response.read().decode("utf-8"))
-    return str(payload["choices"][0]["message"]["content"]).strip()
+    reply = str(payload["choices"][0]["message"]["content"]).strip()
+
+    if use_cache and reply:
+        from scripts import response_cache
+
+        response_cache.store(effective_model, system_prompt, message, reply)
+    return reply
 
 
 def cockpit_status() -> dict[str, Any]:
