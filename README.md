@@ -94,7 +94,7 @@ werden lokal eingehängt – **nicht** in dieses öffentliche Repo. Details: `do
 | 4 | Automatisierung (n8n-Workflow) | ✅ |
 | 5 | Claude als CEO/Connector | ✅ |
 | 6 | Interface: Cockpit + Stimme | ✅ |
-| 7 | Kontrolliertes Selbst-Update | 🔧 in Arbeit |
+| 7 | Kontrolliertes Selbst-Update | ✅ Guard + Anwender mit Backup/Health-Check/Rollback (`docs/SELF_UPDATE.md`) |
 
 Das **Cockpit** ist als nutzbare **V1.0** umgesetzt: echte Funktionen (Chat, Upload→Analyse/Karten, Websuche, Lernmodus,
 Anki-Export), keine simulierten Daten, serverseitige Validierung und Freigabe-Gate. Aufsetzen & Betrieb: `docs/DEPLOY.md`.
