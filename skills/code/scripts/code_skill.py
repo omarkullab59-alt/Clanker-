@@ -92,6 +92,32 @@ _LANGUAGE_HINTS: list[tuple[str, tuple[str, ...]]] = [
 
 DEFAULT_LANGUAGE = "python"
 
+# --- Modell-Routing -------------------------------------------------------
+# Verschiedene Phasen duerfen verschiedene (kostenlose) Modelle nutzen:
+# Planen braucht grossen Kontext, Ausfuehren/Generieren Tempo, Review am besten
+# ein ANDERES Modell als die Generierung (der Pruefer soll nicht der Autor sein).
+# Alles ueber Umgebungsvariablen steuerbar; ohne Wert bleibt der Router-Standard.
+_PHASE_ENV = {
+    "plan": "CLANKER_MODEL_PLAN",
+    "generate": "CLANKER_MODEL_CODE",
+    "revise": "CLANKER_MODEL_CODE",
+    "review": "CLANKER_MODEL_REVIEW",
+}
+
+
+def model_for(phase: str, default: str | None = None) -> str | None:
+    """Waehlt das Modell fuer eine Phase aus der Umgebung; sonst ``default``.
+
+    Phasen: ``plan``, ``generate``, ``revise``, ``review``. So kann z. B. der
+    Review-Schritt bewusst auf einem anderen Modell laufen als die Generierung.
+    """
+    env = _PHASE_ENV.get(phase)
+    if env:
+        value = os.environ.get(env)
+        if value and value.strip():
+            return value.strip()
+    return default
+
 
 def supported_languages() -> list[str]:
     """Namen aller bekannten Sprachen (unabhaengig von Verfuegbarkeit)."""
@@ -249,15 +275,16 @@ def generate_code(
         raise ValueError(f"Sprache nicht unterstuetzt: {lang}")
 
     caller = llm_call or _default_llm_call
+    chosen = model or model_for("generate")
     prompt = f"Sprache: {lang}\nAufgabe: {task.strip()}\nGib nur den Code zurueck."
-    raw = caller(prompt, model, _CODE_SYSTEM_PROMPT)
+    raw = caller(prompt, chosen, _CODE_SYSTEM_PROMPT)
     code = strip_code_fences(raw)
     return {
         "status": "ok" if code else "leer",
         "language": lang,
         "task": task.strip(),
         "code": code,
-        "model": model,
+        "model": chosen,
     }
 
 
@@ -445,6 +472,66 @@ def solve(
     }
 
 
+# --- Selbst-Check: Syntax ohne Ausfuehren --------------------------------
+
+# Syntax-Pruefbefehle, die den Code NICHT ausfuehren ({src} = Quelldatei).
+_SYNTAX_CHECK: dict[str, list[str]] = {
+    "javascript": ["node", "--check", "{src}"],
+    "bash": ["bash", "-n", "{src}"],
+    "c": ["gcc", "-fsyntax-only", "{src}"],
+}
+
+
+def check_code(code: str, language: str = DEFAULT_LANGUAGE) -> dict:
+    """Prueft Code auf Syntax-/Parse-Fehler OHNE ihn auszufuehren (deterministisch).
+
+    Kein LLM, kein Gate noetig – die Pruefbefehle parsen nur. Rueckgabe:
+    ``{ok, language, errors}``. ``ok`` ist True/False, oder None wenn das
+    noetige Programm fehlt (``unavailable``).
+    """
+    if not isinstance(code, str):
+        raise TypeError("code muss ein String sein")
+    lang = language.lower()
+    if lang not in LANGUAGES:
+        raise ValueError(f"Sprache nicht unterstuetzt: {lang}")
+
+    if lang == "python":
+        try:
+            compile(code, "<clanker>", "exec")
+        except SyntaxError as error:
+            return {"ok": False, "language": lang, "errors": f"{error.msg} (Zeile {error.lineno})"}
+        return {"ok": True, "language": lang, "errors": ""}
+
+    spec = LANGUAGES[lang]
+    cmd_tmpl = _SYNTAX_CHECK.get(lang)
+    if cmd_tmpl is None:
+        return {"ok": None, "language": lang, "errors": "kein Syntax-Check fuer diese Sprache"}
+    if not shutil.which(cmd_tmpl[0]):
+        return {"ok": None, "language": lang, "errors": f"{cmd_tmpl[0]} nicht vorhanden"}
+
+    workdir = tempfile.mkdtemp(prefix="clanker_check_")
+    try:
+        src = Path(workdir) / f"main{spec.extension}"
+        src.write_text(code, encoding="utf-8")
+        cmd = [p.format(src=str(src)) for p in cmd_tmpl]
+        try:
+            proc = subprocess.run(
+                cmd,
+                cwd=workdir,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return {"ok": None, "language": lang, "errors": "Syntax-Check Zeitlimit"}
+        if proc.returncode == 0:
+            return {"ok": True, "language": lang, "errors": ""}
+        return {"ok": False, "language": lang, "errors": _truncate(proc.stderr or proc.stdout)}
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
 # --- Test-getriebene Schleife --------------------------------------------
 
 _REVISE_SYSTEM_PROMPT = (
@@ -470,13 +557,14 @@ def revise_code(
 ) -> str:
     """Bittet den (injizierbaren) LLM um eine korrigierte Fassung nach einem Fehler."""
     caller = llm_call or _default_llm_call
+    chosen = model or model_for("revise")
     prompt = (
         f"Sprache: {language}\nAufgabe: {task}\n\n"
         f"Aktueller Code:\n{code}\n\n"
         f"Fehler beim Testlauf:\n{error}\n\n"
         "Gib den korrigierten, vollstaendigen Code zurueck."
     )
-    raw = caller(prompt, model, _REVISE_SYSTEM_PROMPT)
+    raw = caller(prompt, chosen, _REVISE_SYSTEM_PROMPT)
     return strip_code_fences(raw)
 
 
@@ -522,6 +610,23 @@ def solve_with_tests(
     rounds: list[dict] = []
     last_exec: dict | None = None
     for attempt in range(1, max_rounds + 1):
+        # Schicht 1: billiger Syntax-Check OHNE Ausfuehren. Faellt der durch,
+        # sparen wir den Sandbox-Lauf und bessern direkt aus den Parse-Fehlern nach.
+        syntax = check_code(_combine(code, tests), lang)
+        if syntax["ok"] is False:
+            last_exec = {"status": "syntax_error", "stderr": syntax["errors"]}
+            rounds.append({"attempt": attempt, "status": "syntax_error", "returncode": None})
+            if attempt < max_rounds:
+                revised = revise_code(
+                    generated["task"], code, syntax["errors"],
+                    language=lang, llm_call=llm_call, model=model,
+                )
+                if not revised:
+                    break
+                code = revised
+                continue
+            break
+
         last_exec = run_code(_combine(code, tests), language=lang, allow_run=True, timeout=timeout)
         rounds.append(
             {

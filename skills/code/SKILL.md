@@ -25,6 +25,15 @@ Er ist bewusst konservativ gebaut und hält die Grundregeln aus `CLAUDE.md` ein.
   (`RLIMIT_AS`), kein Core-Dump, eigene Session (`setsid`), Wanduhr-Timeout, gekürzte Ausgabe,
   minimale Umgebung ohne Proxy-Variablen. Python läuft isoliert (`-I -B`).
 
+## Selbst-Check und Routing
+- **`check_code(code, language)`** prüft Syntax/Parsing **ohne Ausführen** (Python `compile()`,
+  JS `node --check`, Bash `bash -n`, C `gcc -fsyntax-only`) – deterministisch, kein LLM, kein Gate.
+  `ok` ist True/False oder None (Programm fehlt). Die Test-Schleife macht daraus Schicht 1: ein
+  Syntaxfehler wird erkannt und ausgebessert, ohne den Sandbox-Lauf zu verbrauchen.
+- **`model_for(phase)`** wählt je Phase (`plan`/`generate`/`revise`/`review`) ein Modell aus den
+  Umgebungsvariablen `CLANKER_MODEL_PLAN|CODE|REVIEW`; ohne Wert bleibt der Router-Standard. So kann
+  der Prüf-/Review-Schritt bewusst auf einem anderen Modell laufen als die Generierung.
+
 ## Gate (wichtig)
 `run_code` und `solve` führen **nichts** aus, solange nicht `allow_run=True` gesetzt ist.
 Ohne Bestätigung kommt `status="needs_confirmation"` samt Sicherheitsbericht zurück.
