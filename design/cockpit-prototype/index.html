@@ -245,6 +245,7 @@
         </div>
         <form class="inbar" id="chatform">
           <button type="button" id="micbtn" class="mic" title="Spracheingabe" aria-label="Spracheingabe">🎤</button>
+          <button type="button" id="ttsbtn" class="mic" title="Antworten vorlesen" aria-label="Antworten vorlesen" aria-pressed="false">🔊</button>
           <button type="button" id="uploadbtn" class="mic" title="PDF/Text hochladen" aria-label="Datei hochladen">📎</button>
           <button type="button" id="webbtn" class="mic" title="Im Internet suchen" aria-label="Im Internet suchen">🌐</button>
           <input type="file" id="fileinput" accept=".pdf,.txt,.md" hidden>
@@ -511,36 +512,76 @@
   });
 
   // ---- Sprache: Browser-eigene Sprachein-/ausgabe (kein fremder Code, keine fremde Marke) ----
-  var voiceEnabled=false;
+  var voiceEnabled=false;         // TTS: Antworten vorlesen
+  var lastInputWasVoice=false;    // Freihand-Modus
+  var recog=null, listening=false;
+
+  function _speakText(text){
+    var t=String(text||"").replace(/\s+/g," ").trim();
+    if(t.length>480){ var cut=t.slice(0,480); var dot=cut.lastIndexOf(". ");
+      t=(dot>200?cut.slice(0,dot+1):cut)+" …"; }
+    return t;
+  }
+  function _setTtsBtn(on){
+    var b=document.getElementById("ttsbtn"); if(!b) return;
+    b.classList.toggle("live",on); b.setAttribute("aria-pressed",on?"true":"false");
+    b.title=on?"Vorlesen aus":"Antworten vorlesen";
+  }
   function speak(text){
     if(!voiceEnabled || !("speechSynthesis" in window)) return;
     try{
       window.speechSynthesis.cancel();
-      var u=new SpeechSynthesisUtterance(text);
+      var u=new SpeechSynthesisUtterance(_speakText(text));
       u.lang="de-DE"; u.rate=1.05;
+      u.onend=function(){
+        // Freihand: nach dem Vorlesen wieder zuhören, wenn die Eingabe per Stimme kam
+        if(lastInputWasVoice && recog && !listening){ try{ recog.start(); }catch(e){} }
+      };
       window.speechSynthesis.speak(u);
     }catch(e){}
   }
+
+  (function setupVoiceToggle(){
+    var btn=document.getElementById("ttsbtn"); if(!btn) return;
+    if(!("speechSynthesis" in window)){
+      btn.disabled=true; btn.classList.add("off"); btn.title="Vorlesen von diesem Browser nicht unterstützt"; return;
+    }
+    btn.addEventListener("click",function(){
+      voiceEnabled=!voiceEnabled; _setTtsBtn(voiceEnabled);
+      if(!voiceEnabled){ try{ window.speechSynthesis.cancel(); }catch(e){} }
+      logLine(voiceEnabled?"Vorlesen aktiviert":"Vorlesen aus");
+    });
+  })();
+
   (function setupMic(){
-    var micBtn=document.getElementById("micbtn");
-    if(!micBtn) return;
+    var micBtn=document.getElementById("micbtn"); if(!micBtn) return;
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!SR){
       micBtn.disabled=true; micBtn.classList.add("off");
-      micBtn.title="Spracheingabe von diesem Browser nicht unterstützt (Antworten werden trotzdem vorgelesen)";
-      micBtn.addEventListener("click",function(){ voiceEnabled=true; logLine("Vorlesen aktiviert"); });
+      micBtn.title="Spracheingabe von diesem Browser nicht unterstützt";
       return;
     }
-    var rec=new SR(); rec.lang="de-DE"; rec.interimResults=false; rec.maxAlternatives=1;
-    var listening=false;
-    rec.onstart=function(){ listening=true; voiceEnabled=true; micBtn.classList.add("live"); setState("listen"); logLine("Höre zu…"); };
-    rec.onresult=function(ev){ var t=ev.results[0][0].transcript; sendMessage(t); };
-    rec.onerror=function(ev){ logLine("Spracheingabe: "+((ev&&ev.error)||"Fehler")); };
-    rec.onend=function(){ listening=false; micBtn.classList.remove("live"); };
+    recog=new SR(); recog.lang="de-DE"; recog.interimResults=false; recog.maxAlternatives=1;
+    recog.onstart=function(){ listening=true; micBtn.classList.add("live"); setState("listen"); logLine("Höre zu…"); };
+    recog.onresult=function(ev){
+      lastInputWasVoice=true;
+      if(!voiceEnabled){ voiceEnabled=true; _setTtsBtn(true); }   // Sprechen -> auch vorlesen
+      sendMessage(ev.results[0][0].transcript);
+    };
+    recog.onerror=function(ev){
+      var err=(ev&&ev.error)||"Fehler";
+      var msg = (err==="not-allowed"||err==="service-not-allowed") ? "Mikrofonzugriff verweigert – bitte im Browser erlauben."
+              : err==="no-speech" ? "Nichts gehört – bitte nochmal."
+              : err==="audio-capture" ? "Kein Mikrofon gefunden."
+              : "Spracheingabe nicht möglich ("+err+").";
+      logLine(msg,true); setState("idle");
+    };
+    recog.onend=function(){ listening=false; micBtn.classList.remove("live");
+      if(!("speechSynthesis" in window) || !window.speechSynthesis.speaking){ setState("idle"); } };
     micBtn.addEventListener("click",function(){
-      voiceEnabled=true;
-      if(listening){ try{rec.stop();}catch(e){} return; }
-      try{ rec.start(); }catch(e){ logLine("Mikro konnte nicht starten"); }
+      if(listening){ try{ recog.stop(); }catch(e){} return; }
+      lastInputWasVoice=false;  // Klick = manuell; Freihand erst nach Sprach-Ergebnis
+      try{ recog.start(); }catch(e){ logLine("Mikro konnte nicht starten",true); }
     });
   })();
 
