@@ -173,3 +173,12 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - 19:29 – Kein API-Client, keine Secrets und keine Ausführungs-/Netzwerkaktion eingebaut.
 - 19:31 – Sechs Connector-Unit-Tests sowie der JSON-CLI-Smoke-Test erfolgreich; Syntaxprüfung erfolgreich.
 - WEITER HIER: Änderungen als PR gegen `main` öffnen und Phase 5 erst nach Prüfung abschließen.
+
+## Phase 6 – Analyse-Ansicht & Export – 2026-12-16
+- Analyse-API für Uploads und gespeicherte Bibliotheksanalysen ergänzt; unvollständige Analysen und optionale Export-Abhängigkeiten melden Status und Nachricht statt Scheinerfolg.
+- Cockpit-Bibliothek um Liste, Volltextsuche, Abruf und modellfreien Vergleich erweitert; Bibliotheks-Lesewege öffnen SQLite strikt im Read-only-Modus.
+- Deterministische Markdown-Exporte und lazy DOCX/PDF-Exporte für die 12-teilige Analyse und Vergleichsmatrix ergänzt.
+- TRIAD-Layout und bestehende Element-IDs beibehalten; Analysebereiche zeigen alle 12 Abschnitte, Prüfstatus, Lade-/Leer-/Fehlerzustände und Export-Buttons.
+- Keine externen Dienste gestartet und keine optionalen Pakete installiert; Analyse-Tests mocken den Modellaufruf.
+- 192 Tests bestanden; Python-Compile-, Inline-JavaScript-, vorhandene-ID- und Diff-Prüfungen erfolgreich. Ruff ist in der lokalen Umgebung nicht verfügbar, CI-Prüfung steht noch aus.
+- WEITER HIER: Phase-6-Branch pushen, PR gegen `main` öffnen und CI/Ruff prüfen; weder Auto-Merge noch Deploy ausführen.

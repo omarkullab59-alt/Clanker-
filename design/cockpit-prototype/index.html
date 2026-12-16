@@ -97,7 +97,7 @@
   .log .row.warn .m{color:#9a1f1e}
 
   /* GROSSER Chat – editorial */
-  .chatwrap{display:flex;flex-direction:column;min-height:0}
+  .chatwrap{display:flex;flex-direction:column;gap:12px;min-height:0}
   .chat{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
   .msgs{flex:1 1 auto;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:8px 8px 8px 2px}
   .msg{padding:13px 16px;font-size:16px;line-height:1.55;max-width:80%;white-space:pre-wrap;border:1px solid var(--line)}
@@ -130,6 +130,26 @@
   .chat-tools{margin-left:auto;display:flex;gap:8px}
   .ctool{background:var(--white);border:1px solid var(--line);color:var(--muted);font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:6px 10px;cursor:pointer;transition:border-color .3s,color .3s}
   .ctool:hover{border-color:var(--lime-ink);color:var(--lime-ink)}
+  .ctool:disabled{opacity:.45;cursor:not-allowed}
+  .analysis-panel,.library-panel{flex:0 1 auto;max-height:34vh;overflow:auto}
+  .analysis-state,.library-state{font-family:var(--mono);font-size:11px;color:var(--muted);padding:4px 0 10px}
+  .analysis-state.error,.library-state.error{color:#9a1f1e}
+  .analysis-section{border-top:1px solid var(--line);padding:10px 0}
+  .analysis-section h3{margin:0 0 6px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+  .analysis-section p,.analysis-section li{margin:3px 0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .analysis-section ul{padding-left:20px;margin:4px 0}
+  .uncertain{display:inline-block;margin-left:6px;padding:1px 5px;background:var(--tint);color:var(--lime-ink);font:10px var(--mono);text-transform:uppercase}
+  .export-actions,.library-controls{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .library-search{display:flex;gap:6px}
+  .library-search input{flex:1;min-width:100px;border:1px solid var(--line);background:var(--wash);padding:8px;font:12px var(--sans)}
+  .library-list{display:grid;gap:5px;margin:8px 0}
+  .library-row{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:7px 0;font-size:12px}
+  .library-row label{flex:1;overflow-wrap:anywhere}
+  .library-row button{border:1px solid var(--line);background:var(--white);padding:5px 8px;font:10px var(--mono);cursor:pointer}
+  .comparison-wrap{overflow:auto}
+  .comparison-table{border-collapse:collapse;font:11px var(--mono);min-width:100%}
+  .comparison-table th,.comparison-table td{border:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
+  .comparison-table th{background:var(--tint)}
 
   /* Reel-/Swipe-Lernmodus – dunkler Fokus */
   #learn{position:fixed;inset:0;z-index:120;background:rgba(10,10,10,.98);color:var(--bone);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px}
@@ -219,7 +239,7 @@
 
     <div class="chatwrap">
       <div class="panel chat">
-        <h2>Gespräch<span class="chat-tools"><button type="button" id="learnbtn" class="ctool">📚 Lernen</button><button type="button" id="ankibtn" class="ctool">⬇ Anki</button></span></h2>
+        <h2>Gespräch<span class="chat-tools"><button type="button" id="librarybtn" class="ctool">▤ Bibliothek</button><button type="button" id="learnbtn" class="ctool">📚 Lernen</button><button type="button" id="ankibtn" class="ctool">⬇ Anki</button></span></h2>
         <div class="msgs" id="msgs">
           <div class="msg c"><span class="who">CLANKER</span>Systeme hochgefahren. Motor über LiteLLM verbunden. Wie kann ich helfen?</div>
         </div>
@@ -232,6 +252,32 @@
           <button type="submit" class="send">SENDEN</button>
         </form>
       </div>
+      <section class="panel analysis-panel" id="analysis-panel" hidden aria-live="polite">
+        <h2>Literatur-Analyse</h2>
+        <div class="analysis-state" id="analysis-state">Noch keine Analyse geladen.</div>
+        <div class="export-actions" aria-label="Analyse exportieren">
+          <button type="button" class="ctool" data-export-kind="analysis" data-export-format="md" disabled>MD</button>
+          <button type="button" class="ctool" data-export-kind="analysis" data-export-format="docx" disabled>DOCX</button>
+          <button type="button" class="ctool" data-export-kind="analysis" data-export-format="pdf" disabled>PDF</button>
+        </div>
+        <div id="analysis-sections"></div>
+      </section>
+      <section class="panel library-panel" id="library-panel" hidden aria-live="polite">
+        <h2>Bibliothek & Vergleich</h2>
+        <form class="library-search" id="library-search-form">
+          <input id="library-query" type="search" placeholder="Titel, Autor oder Volltext suchen" aria-label="Bibliothek durchsuchen">
+          <button type="submit" class="ctool">Suchen</button>
+        </form>
+        <div class="library-state" id="library-state">Bibliothek noch nicht geladen.</div>
+        <div class="library-list" id="library-list"></div>
+        <div class="library-controls">
+          <button type="button" class="ctool" id="compare-selected">Auswahl vergleichen</button>
+          <button type="button" class="ctool" data-export-kind="comparison" data-export-format="md" disabled>Matrix MD</button>
+          <button type="button" class="ctool" data-export-kind="comparison" data-export-format="docx" disabled>Matrix DOCX</button>
+          <button type="button" class="ctool" data-export-kind="comparison" data-export-format="pdf" disabled>Matrix PDF</button>
+        </div>
+        <div class="comparison-wrap" id="comparison-matrix"></div>
+      </section>
     </div>
   </div>
 
@@ -498,6 +544,213 @@
     });
   })();
 
+  // ---- Literatur-Analyse und Bibliothek ----
+  var currentAnalysis=null, currentMatrix=null;
+  var analysisPanel=document.getElementById("analysis-panel");
+  var analysisState=document.getElementById("analysis-state");
+  var analysisSections=document.getElementById("analysis-sections");
+  var libraryPanel=document.getElementById("library-panel");
+  var libraryState=document.getElementById("library-state");
+  var libraryList=document.getElementById("library-list");
+  var comparisonMatrix=document.getElementById("comparison-matrix");
+  var analysisLabels={
+    title:"Titel",authors:"Autor:innen",year:"Jahr",publication:"Publikation",
+    publisher:"Verlag",volume_issue:"Band / Heft",pages:"Seiten",doi_or_url:"DOI / URL",
+    claim:"Aussage",evidence:"Beleg",quote:"Zitat",reference:"Literaturangabe",
+    page_number:"Seite",claimed_page_number:"Angegebene Seite",
+    verification_status:"Prüfstatus",verification_note:"Prüfhinweis",
+    author_position:"Position der Autor:innen",own_assessment:"Eigene Einschätzung",
+    author_stated:"Von Autor:innen genannte Lücken",own_inferences:"Eigene Folgerungen",
+    primary_sources:"Primär",secondary_sources:"Sekundär",theoretical_works:"Theorie",
+    empirical_studies:"Empirie",methodological_works:"Methodik"
+  };
+  var analysisOrder=[
+    ["bibliographic_information","Bibliografische Angaben"],
+    ["executive_summary","Summary"],
+    ["research_question_and_objectives","Forschungsfrage & Zielsetzung"],
+    ["theoretical_background","Theoretischer Hintergrund"],
+    ["methodology","Methodik"],
+    ["central_results","Zentrale Ergebnisse"],
+    ["key_findings","Wichtigste Erkenntnisse"],
+    ["key_quotes","Schlüsselzitate"],
+    ["critical_evaluation","Kritische Bewertung"],
+    ["research_gaps","Forschungslücken"],
+    ["literature_review","Literaturverzeichnis"],
+    ["overall_conclusion","Gesamtfazit"]
+  ];
+  function setAnalysisState(text, error){
+    analysisState.textContent=text;
+    analysisState.classList.toggle("error",!!error);
+  }
+  function setAnalysisExportsEnabled(enabled){
+    document.querySelectorAll('[data-export-kind="analysis"]').forEach(function(button){
+      button.disabled=!enabled;
+    });
+  }
+  function appendAnalysisValue(parent,value){
+    if(value===null || value===undefined || value===""){
+      var missing=document.createElement("p"); missing.textContent="Nicht angegeben"; parent.appendChild(missing); return;
+    }
+    if(typeof value==="string" || typeof value==="number"){
+      var text=document.createElement("p"); text.textContent=String(value); parent.appendChild(text); return;
+    }
+    if(Array.isArray(value)){
+      if(!value.length){ var empty=document.createElement("p"); empty.textContent="Nicht angegeben"; parent.appendChild(empty); return; }
+      var list=document.createElement("ul");
+      value.forEach(function(item){
+        var li=document.createElement("li");
+        if(item && typeof item==="object" && !Array.isArray(item)){
+          var main=item.claim||item.quote||item.reference||"";
+          var details=[];
+          if(item.evidence){ details.push("Beleg: "+item.evidence); }
+          if(item.page_number!==null && item.page_number!==undefined){ details.push("S. "+item.page_number); }
+          else if(item.quote || item.claim){ details.push("Seite unsicher"); }
+          if(item.verification_note){ details.push(item.verification_note); }
+          li.textContent=[main].concat(details).filter(Boolean).join(" · ");
+          var badge=document.createElement("span");
+          var verified=item.verification_status==="verifiziert";
+          badge.className=verified?"":"uncertain";
+          badge.textContent=verified?"verifiziert":"unsicher";
+          li.appendChild(badge);
+        } else if(Array.isArray(item) || (item && typeof item==="object")){
+          appendAnalysisValue(li,item);
+        } else { li.textContent=String(item); }
+        list.appendChild(li);
+      });
+      parent.appendChild(list); return;
+    }
+    var nested=document.createElement("ul");
+    Object.keys(value).forEach(function(key){
+      var item=document.createElement("li");
+      var label=document.createElement("strong");
+      label.textContent=(analysisLabels[key]||key.replace(/_/g," "))+": ";
+      item.appendChild(label);
+      appendAnalysisValue(item,value[key]);
+      nested.appendChild(item);
+    });
+    parent.appendChild(nested);
+  }
+  function showAnalysis(data){
+    analysisPanel.hidden=false;
+    analysisSections.replaceChildren();
+    currentAnalysis=data&&data.analysis&&typeof data.analysis==="object"?data.analysis:null;
+    if(!currentAnalysis){
+      setAnalysisExportsEnabled(false);
+      setAnalysisState((data&&data.message)||"Keine vollständige Analyse verfügbar.",true);
+      return;
+    }
+    setAnalysisExportsEnabled(true);
+    var citation=data.citation_status?"; Quellenstatus: "+data.citation_status:"";
+    setAnalysisState("12 Abschnitte geladen"+citation,false);
+    analysisOrder.forEach(function(section){
+      var block=document.createElement("section"); block.className="analysis-section";
+      var heading=document.createElement("h3"); heading.textContent=section[1]; block.appendChild(heading);
+      appendAnalysisValue(block,currentAnalysis[section[0]]);
+      analysisSections.appendChild(block);
+    });
+  }
+  function setLibraryState(text,error){
+    libraryState.textContent=text;
+    libraryState.classList.toggle("error",!!error);
+  }
+  function setComparisonExportsEnabled(enabled){
+    document.querySelectorAll('[data-export-kind="comparison"]').forEach(function(button){
+      button.disabled=!enabled;
+    });
+  }
+  function loadLibrary(query){
+    libraryState.classList.remove("error");
+    libraryState.textContent="Bibliothek wird geladen…";
+    libraryList.replaceChildren();
+    currentMatrix=null; comparisonMatrix.replaceChildren(); setComparisonExportsEnabled(false);
+    var endpoint=query?"/api/library/search?q="+encodeURIComponent(query):"/api/library";
+    fetch(endpoint).then(function(response){
+      return response.json().then(function(data){ if(!response.ok){ throw new Error(data.message||"Bibliothek konnte nicht geladen werden."); } return data; });
+    }).then(function(data){
+      var docs=data.documents||[];
+      if(!docs.length){ setLibraryState("Keine Dokumente gefunden."); return; }
+      setLibraryState(docs.length+" Dokument(e) geladen.");
+      docs.forEach(function(doc){
+        var row=document.createElement("div"); row.className="library-row";
+        var checkbox=document.createElement("input"); checkbox.type="checkbox";
+        checkbox.dataset.documentId=doc.document_id; checkbox.setAttribute("aria-label","Für Vergleich auswählen");
+        var label=document.createElement("label");
+        label.textContent=[doc.title||"Ohne Titel",doc.authors,doc.year].filter(Boolean).join(" · ");
+        var open=document.createElement("button"); open.type="button"; open.textContent="Analyse";
+        open.dataset.openDocumentId=doc.document_id;
+        row.appendChild(checkbox); row.appendChild(label); row.appendChild(open); libraryList.appendChild(row);
+      });
+    }).catch(function(error){ setLibraryState(error.message||"Bibliothek nicht erreichbar.",true); });
+  }
+  function renderComparison(rows){
+    comparisonMatrix.replaceChildren();
+    if(!rows||!rows.length){ setLibraryState("Vergleich enthält keine Dokumente.",true); return; }
+    var table=document.createElement("table"); table.className="comparison-table";
+    var keys=Object.keys(rows[0]);
+    var head=document.createElement("tr");
+    keys.forEach(function(key){ var cell=document.createElement("th"); cell.textContent=key; head.appendChild(cell); });
+    var thead=document.createElement("thead"); thead.appendChild(head); table.appendChild(thead);
+    var body=document.createElement("tbody");
+    rows.forEach(function(row){
+      var tr=document.createElement("tr");
+      keys.forEach(function(key){ var cell=document.createElement("td"); cell.textContent=row[key]||"Nicht angegeben"; tr.appendChild(cell); });
+      body.appendChild(tr);
+    });
+    table.appendChild(body); comparisonMatrix.appendChild(table);
+  }
+  function selectedDocumentIds(){
+    return Array.prototype.map.call(libraryList.querySelectorAll("input[type=checkbox]:checked"),function(input){
+      return input.dataset.documentId;
+    });
+  }
+  document.getElementById("librarybtn").addEventListener("click",function(){
+    libraryPanel.hidden=!libraryPanel.hidden;
+    if(!libraryPanel.hidden){ loadLibrary(""); }
+  });
+  document.getElementById("library-search-form").addEventListener("submit",function(event){
+    event.preventDefault(); loadLibrary(document.getElementById("library-query").value.trim());
+  });
+  document.getElementById("compare-selected").addEventListener("click",function(){
+    var ids=selectedDocumentIds();
+    if(ids.length<2){ setLibraryState("Wähle mindestens zwei Dokumente für den Vergleich.",true); return; }
+    setLibraryState("Vergleich wird erstellt…"); comparisonMatrix.replaceChildren();
+    fetch("/api/compare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({document_ids:ids})})
+      .then(function(response){return response.json().then(function(data){if(!response.ok){throw new Error(data.message||"Vergleich fehlgeschlagen.");}return data;});})
+      .then(function(data){currentMatrix=data.matrix||[];renderComparison(currentMatrix);setComparisonExportsEnabled(currentMatrix.length>0);setLibraryState(currentMatrix.length+" Dokumente verglichen.");})
+      .catch(function(error){setLibraryState(error.message||"Vergleich fehlgeschlagen.",true);});
+  });
+  libraryList.addEventListener("click",function(event){
+    var button=event.target.closest("[data-open-document-id]"); if(!button){return;}
+    setAnalysisState("Gespeicherte Analyse wird geladen…",false); analysisPanel.hidden=false;
+    fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({document_id:button.dataset.openDocumentId})})
+      .then(function(response){return response.json().then(function(data){if(!response.ok){throw new Error(data.message||"Analyse konnte nicht geladen werden.");}return data;});})
+      .then(showAnalysis)
+      .catch(function(error){currentAnalysis=null;setAnalysisExportsEnabled(false);analysisSections.replaceChildren();setAnalysisState(error.message||"Analyse konnte nicht geladen werden.",true);});
+  });
+  function exportCurrent(kind,fileFormat){
+    var body={kind:kind,format:fileFormat};
+    if(kind==="analysis"&&currentAnalysis){body.analysis=currentAnalysis;}
+    else if(kind==="comparison"&&currentMatrix){body.matrix=currentMatrix;}
+    else {var state=kind==="analysis"?analysisState:libraryState;state.textContent="Kein exportierbarer Inhalt geladen.";state.classList.add("error");return;}
+    fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+      .then(function(response){
+        if(!response.ok){return response.json().then(function(data){throw new Error(data.message||"Export fehlgeschlagen.");});}
+        return response.blob();
+      }).then(function(blob){
+        var url=URL.createObjectURL(blob), link=document.createElement("a");
+        link.href=url;link.download=(kind==="analysis"?"literatur-analyse":"literatur-vergleich")+"."+fileFormat;
+        document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+      }).catch(function(error){
+        var state=kind==="analysis"?analysisState:libraryState;
+        state.textContent=error.message||"Export fehlgeschlagen.";state.classList.add("error");
+      });
+  }
+  document.querySelectorAll("[data-export-kind]").forEach(function(button){
+    button.addEventListener("click",function(){
+      exportCurrent(button.dataset.exportKind,button.dataset.exportFormat);
+    });
+  });
+
   // ---- Datei-Upload (PDF/Text) -> StudyPilot-Werkzeug ----
   (function setupUpload(){
     var btn=document.getElementById("uploadbtn");
@@ -510,24 +763,33 @@
       if(f.size>MAX){ addMsg("Datei zu groß ("+(f.size/1048576).toFixed(1)+" MiB). Bitte unter 15 MiB.", "c"); logLine("Upload abgelehnt: zu groß", true); inp.value=""; return; }
       if(!/\.(pdf|txt|md)$/i.test(f.name)){ addMsg("Nur PDF-, TXT- und Markdown-Dateien (.pdf, .txt, .md) sind erlaubt.", "c"); logLine("Upload abgelehnt: Dateityp", true); inp.value=""; return; }
       btn.disabled=true; btn.style.opacity="0.5";
+      currentAnalysis=null; setAnalysisExportsEnabled(false);
+      analysisSections.replaceChildren(); setAnalysisState("Dokument wird analysiert…",false);
       addMsg("📄 "+f.name+" wird gelesen…", "u");
       logLine("Lese Datei: "+f.name); setState("work");
       var reader=new FileReader();
       reader.onload=function(){
         var b64=String(reader.result).split(",").pop();
-        fetch("/api/upload", {
+        fetch("/api/analyze", {
           method:"POST", headers:{"Content-Type":"application/json"},
           body:JSON.stringify({filename:f.name, content_base64:b64})
         }).then(function(r){return r.json();}).then(function(d){
-          if(d.status==="ok"){
-            addMsg("Zusammenfassung von "+d.filename+" (Status: "+d.citation_status+"):\n"+d.summary, "c");
-            logLine("Dokument verarbeitet · "+(d.cards?d.cards.length:0)+" Karteikarten");
+          if(d.status==="ok" && d.analysis_status==="ok"){
+            showAnalysis(d);
+            addMsg("Die 12-teilige Literatur-Analyse für "+(d.filename||f.name)+" ist geladen. Nicht verifizierte Fundstellen sind als unsicher markiert.", "c");
+            logLine("12-teilige Analyse geladen · "+(d.filename||f.name));
           } else {
-            addMsg("Konnte die Datei nicht verarbeiten: "+(d.message||"Fehler"), "c");
+            currentAnalysis=null; setAnalysisExportsEnabled(false);
+            setAnalysisState(d.message||d.analysis_error||"Vollständige Analyse nicht verfügbar.",true);
+            analysisPanel.hidden=false;
+            addMsg("Konnte die Datei nicht vollständig analysieren: "+(d.message||d.analysis_error||"Fehler"), "c");
             logLine("Upload-Fehler: "+(d.message||"unbekannt"));
           }
           setState("idle");
         }).catch(function(){
+          currentAnalysis=null; setAnalysisExportsEnabled(false);
+          analysisPanel.hidden=false;
+          setAnalysisState("Analyse fehlgeschlagen (Dienst nicht erreichbar).",true);
           addMsg("Upload fehlgeschlagen (Dienst nicht erreichbar).", "c");
           setState("idle");
         }).finally(function(){ inp.value=""; btn.disabled=false; btn.style.opacity=""; });
