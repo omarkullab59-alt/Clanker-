@@ -29,3 +29,6 @@ memory/**
 Thumbs.db
 .vscode/
 .idea/
+
+# Mess-Reports (werden lokal erzeugt)
+bench/
