@@ -97,6 +97,21 @@ def _connect(database_path: str | Path | None) -> sqlite3.Connection:
     return connection
 
 
+def _connect_readonly(
+    database_path: str | Path | None,
+) -> sqlite3.Connection | None:
+    """Open an existing library without creating files or schema objects."""
+    path = Path(database_path) if database_path is not None else default_database_path()
+    if not path.is_file():
+        return None
+    connection = sqlite3.connect(
+        path.resolve().as_uri() + "?mode=ro",
+        uri=True,
+    )
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
 def _clean_terms(values: object) -> list[str]:
     if isinstance(values, str):
         values = [values]
@@ -253,7 +268,10 @@ def get_document(
     database_path: str | Path | None = None,
 ) -> dict[str, Any] | None:
     """Return metadata, full analysis, source chunks, and analysis history."""
-    with closing(_connect(database_path)) as connection:
+    connection = _connect_readonly(database_path)
+    if connection is None:
+        return None
+    with closing(connection):
         row = connection.execute(
             "SELECT * FROM documents WHERE document_id = ?", (document_id,)
         ).fetchone()
@@ -296,7 +314,10 @@ def list_documents(
     """List document metadata without loading full analyses or page text."""
     if limit < 1:
         raise ValueError("limit muss mindestens 1 sein.")
-    with closing(_connect(database_path)) as connection:
+    connection = _connect_readonly(database_path)
+    if connection is None:
+        return []
+    with closing(connection):
         rows = connection.execute(
             """
             SELECT document_id, title, authors, year, publication,
@@ -338,7 +359,10 @@ def search_documents(
     if not terms:
         return []
     match_query = " AND ".join(f'"{term}"' for term in terms)
-    with closing(_connect(database_path)) as connection:
+    connection = _connect_readonly(database_path)
+    if connection is None:
+        return []
+    with closing(connection):
         rows = connection.execute(
             """
             SELECT search_index.document_id, search_index.page_number,
