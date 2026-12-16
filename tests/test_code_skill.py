@@ -246,3 +246,87 @@ def test_revise_code_strips_fences():
     llm = _SeqLLM(["def add(a,b):\n    return a+b"])
     fixed = cs.revise_code("addiere", "def add(a,b): return a-b", "AssertionError", llm_call=llm)
     assert "return a+b" in fixed
+
+
+# --- Modell-Routing -------------------------------------------------------
+
+
+def test_model_for_default_without_env(monkeypatch):
+    monkeypatch.delenv("CLANKER_MODEL_CODE", raising=False)
+    assert cs.model_for("generate") is None
+    assert cs.model_for("generate", default="x") == "x"
+
+
+def test_model_for_reads_env(monkeypatch):
+    monkeypatch.setenv("CLANKER_MODEL_PLAN", "gemini-free")
+    monkeypatch.setenv("CLANKER_MODEL_REVIEW", "groq-free")
+    assert cs.model_for("plan") == "gemini-free"
+    assert cs.model_for("review") == "groq-free"
+
+
+def test_model_for_unknown_phase_returns_default():
+    assert cs.model_for("unbekannt", default="d") == "d"
+
+
+def test_generate_code_uses_routed_model(monkeypatch):
+    monkeypatch.setenv("CLANKER_MODEL_CODE", "groq-free")
+    seen = {}
+
+    def llm(message, model, system_prompt):
+        seen["model"] = model
+        return "```python\nprint(1)\n```"
+
+    out = cs.generate_code("tu was", language="python", llm_call=llm)
+    assert seen["model"] == "groq-free"
+    assert out["model"] == "groq-free"
+
+
+def test_explicit_model_overrides_env(monkeypatch):
+    monkeypatch.setenv("CLANKER_MODEL_CODE", "groq-free")
+    seen = {}
+
+    def llm(message, model, system_prompt):
+        seen["model"] = model
+        return "```python\nprint(1)\n```"
+
+    cs.generate_code("tu was", language="python", llm_call=llm, model="explizit")
+    assert seen["model"] == "explizit"
+
+
+# --- Selbst-Check: check_code ---------------------------------------------
+
+
+def test_check_code_accepts_valid_python():
+    assert cs.check_code("x = 1 + 1\nprint(x)")["ok"] is True
+
+
+def test_check_code_flags_syntax_error():
+    result = cs.check_code("def f(:\n    pass")
+    assert result["ok"] is False
+    assert result["errors"]
+
+
+def test_check_code_does_not_execute():
+    # Haette der Check ausgefuehrt, wuerde das eine Ausnahme werfen; Syntax ist aber ok.
+    assert cs.check_code("raise SystemExit('nie ausgefuehrt')")["ok"] is True
+
+
+def test_check_code_unknown_language_raises():
+    with pytest.raises(ValueError):
+        cs.check_code("x", "fortran")
+
+
+def test_check_code_unavailable_when_binary_missing(monkeypatch):
+    monkeypatch.setattr(cs.shutil, "which", lambda _b: None)
+    result = cs.check_code("console.log(1)", "javascript")
+    assert result["ok"] is None
+
+
+@pytest.mark.skipif(not _HAS_PY, reason="python3 nicht vorhanden")
+def test_solve_with_tests_fixes_syntax_before_running():
+    # Runde 1: Syntaxfehler -> wird ohne Lauf erkannt und ausgebessert.
+    llm = _SeqLLM(["def add(a,b)\n    return a+b", "def add(a,b):\n    return a+b"])
+    out = cs.solve_with_tests("addiere", "assert add(2,3)==5", llm_call=llm, allow_run=True)
+    assert out["status"] == "passed"
+    assert out["rounds"][0]["status"] == "syntax_error"
+    assert out["rounds"][1]["status"] == "ok"
