@@ -180,5 +180,6 @@ Beim Pausieren immer eine Zeile „WEITER HIER: …" setzen. Privates/Modul-Spez
 - Deterministische Markdown-Exporte und lazy DOCX/PDF-Exporte für die 12-teilige Analyse und Vergleichsmatrix ergänzt.
 - TRIAD-Layout und bestehende Element-IDs beibehalten; Analysebereiche zeigen alle 12 Abschnitte, Prüfstatus, Lade-/Leer-/Fehlerzustände und Export-Buttons.
 - Keine externen Dienste gestartet und keine optionalen Pakete installiert; Analyse-Tests mocken den Modellaufruf.
-- 192 Tests bestanden; Python-Compile-, Inline-JavaScript-, vorhandene-ID- und Diff-Prüfungen erfolgreich. Ruff ist in der lokalen Umgebung nicht verfügbar, CI-Prüfung steht noch aus.
-- WEITER HIER: Phase-6-Branch pushen, PR gegen `main` öffnen und CI/Ruff prüfen; weder Auto-Merge noch Deploy ausführen.
+- 192 Tests bestanden; Python-Compile-, Inline-JavaScript-, vorhandene-ID- und Diff-Prüfungen erfolgreich. GitHub Actions für Python, Node und Ruff sind grün; Ruff war lokal nicht installiert.
+- PR #26 gegen `main` geöffnet; kein Merge oder Deploy ausgeführt.
+- WEITER HIER: PR-Review abwarten; Änderungen nur nach Review-Anforderungen ergänzen, weder Auto-Merge noch Deploy ausführen.
