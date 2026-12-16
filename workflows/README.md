@@ -1,18 +1,12 @@
 # n8n-Workflows
 
-Hier liegen exportierte n8n-Workflows als `.json`. In n8n: Workflow öffnen → „Download" → Datei hier ablegen.
-Zum Importieren: in n8n „Import from File".
+Diese neutralen Exporte bleiben inaktiv (`active: false`) und enthalten keine Zugangsdaten:
 
-Enthaltene Testdatei:
-- `clanker-smoke-test.json` – generischer Minimal-Workflow:
-  Manual Trigger → Ergebnis setzen → Zeitstempel und Log erzeugen.
-  Der Workflow benötigt keine Anmeldedaten, externen Anbieter oder Netzwerkaufrufe.
+- `clanker-smoke-test.json` prüft den lokalen Cockpit-Status.
+- `clanker-doc-to-flashcards.json` sendet ein neutrales Beispieldokument an das Cockpit und schreibt dessen TSV-Karten
+  in einen konfigurierbaren lokalen Pfad.
+- `weekly-update-template.json` verarbeitet das Beispieldokument wöchentlich oder manuell.
 
-Importieren und manuell ausführen:
-1. In n8n „Import from File" wählen und `clanker-smoke-test.json` auswählen.
-2. Workflow bleibt inaktiv (`active: false`) und wird nicht automatisch ausgeführt.
-3. „Execute Workflow" bzw. „Test workflow" startet den Manual Trigger.
-4. Das Ergebnis enthält `status: ok`, `result`, `workflowVersion`, `checkedAt` und `log`.
-
-Der Kern ist anwendungsneutral. **Modul-spezifische** Workflows (besonders private) gehören zum jeweiligen Modul in
-dessen eigenem (ggf. privaten) Repo, nicht hier in den öffentlichen Kern.
+Import, Ausführung, Zeitplan, Loopback-/Docker-Hinweise und private Overlays sind in [`docs/N8N.md`](../docs/N8N.md)
+dokumentiert. Modul-spezifische oder private Workflows gehören in ein separates privates Repository, nicht in diesen
+universellen Kern.

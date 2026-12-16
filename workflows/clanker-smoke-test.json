@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {},
-      "id": "manual-trigger",
+      "id": "0e901a5f-2542-44af-8ddb-9f22f707f714",
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -11,45 +11,27 @@
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "smoke-result",
-              "name": "result",
-              "value": "Clanker n8n smoke test passed",
-              "type": "string"
-            },
-            {
-              "id": "smoke-status",
-              "name": "status",
-              "value": "ok",
-              "type": "string"
-            },
-            {
-              "id": "smoke-version",
-              "name": "workflowVersion",
-              "value": "1.1",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
+        "method": "GET",
+        "url": "http://127.0.0.1:18790/api/status",
+        "options": {
+          "timeout": 10000
+        }
       },
-      "id": "set-result",
-      "name": "Set Result",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [460, 300]
+      "id": "4b9d23bc-cfe2-4911-89e2-30388176607b",
+      "name": "Check Clanker Cockpit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first().json;\nconst checkedAt = new Date().toISOString();\nreturn [{ json: { ...input, checkedAt, log: 'Clanker n8n smoke test completed' } }];"
+        "jsCode": "const cockpit = $input.first().json;\nif (cockpit.status !== 'ok') {\n  throw new Error('Clanker Cockpit meldet keinen Status OK.');\n}\nreturn [{ json: { status: 'ok', result: 'Clanker Cockpit erreichbar', checkedAt: new Date().toISOString(), cockpit } }];"
       },
-      "id": "add-smoke-timestamp",
-      "name": "Add Timestamp",
+      "id": "a4669774-29c6-40d5-960c-685915f1ce7c",
+      "name": "Validate Cockpit Status",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [680, 300]
+      "position": [720, 300]
     }
   ],
   "pinData": {},
@@ -58,18 +40,18 @@
       "main": [
         [
           {
-            "node": "Set Result",
+            "node": "Check Clanker Cockpit",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Set Result": {
+    "Check Clanker Cockpit": {
       "main": [
         [
           {
-            "node": "Add Timestamp",
+            "node": "Validate Cockpit Status",
             "type": "main",
             "index": 0
           }
@@ -81,7 +63,7 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "00000000-0000-0000-0000-000000000001",
+  "versionId": "00000000-0000-0000-0000-000000000003",
   "meta": {
     "templateCredsSetupCompleted": true
   },
