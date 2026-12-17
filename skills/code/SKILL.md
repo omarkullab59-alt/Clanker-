@@ -34,6 +34,16 @@ Er ist bewusst konservativ gebaut und hält die Grundregeln aus `CLAUDE.md` ein.
   Umgebungsvariablen `CLANKER_MODEL_PLAN|CODE|REVIEW`; ohne Wert bleibt der Router-Standard. So kann
   der Prüf-/Review-Schritt bewusst auf einem anderen Modell laufen als die Generierung.
 
+## Review-Schicht (zweite Meinung)
+- **`review_code(task, code, ...)`** lässt den Code von einem **anderen** Modell bewerten
+  (`model_for("review")`) – der Prüfer ist nicht der Autor. Urteil tolerant geparst:
+  `verdict` aus `ok`/`issues`/`unknown` plus Fundliste. `solve_with_tests(..., review=True)`
+  hängt nach bestandenen Tests ein solches Urteil an.
+
+## Repo-Map (Kontext für große Projekte)
+- **`repomap.build_repo_map(root, query, ...)`** liefert einen gerankten Symbol-Index, damit der
+  Agent nur relevante Dateien sieht (siehe `repomap.py`). Reines stdlib, liest nur.
+
 ## Gate (wichtig)
 `run_code` und `solve` führen **nichts** aus, solange nicht `allow_run=True` gesetzt ist.
 Ohne Bestätigung kommt `status="needs_confirmation"` samt Sicherheitsbericht zurück.

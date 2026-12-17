@@ -330,3 +330,58 @@ def test_solve_with_tests_fixes_syntax_before_running():
     assert out["status"] == "passed"
     assert out["rounds"][0]["status"] == "syntax_error"
     assert out["rounds"][1]["status"] == "ok"
+
+
+# --- Review-Schicht -------------------------------------------------------
+
+
+def test_review_code_parses_ok_json():
+    out = cs.review_code("addiere", "def add(a,b): return a+b",
+                         llm_call=lambda m, mo, s: '{"verdict":"ok","issues":[]}')
+    assert out["verdict"] == "ok"
+    assert out["issues"] == []
+
+
+def test_review_code_parses_issues_with_surrounding_text():
+    raw = 'Mein Urteil: {"verdict":"issues","issues":["Grenzfall fehlt","kein Typcheck"]}'
+    out = cs.review_code("x", "code", llm_call=lambda m, mo, s: raw)
+    assert out["verdict"] == "issues"
+    assert len(out["issues"]) == 2
+
+
+def test_review_code_heuristic_fallback_ok():
+    out = cs.review_code("x", "code", llm_call=lambda m, mo, s: "sieht ok aus")
+    assert out["verdict"] == "ok"
+
+
+def test_review_code_unknown_when_unclear():
+    out = cs.review_code("x", "code", llm_call=lambda m, mo, s: "schwer zu sagen, evtl fehler")
+    assert out["verdict"] == "unknown"
+
+
+def test_review_code_uses_review_model(monkeypatch):
+    monkeypatch.setenv("CLANKER_MODEL_REVIEW", "gemini-free")
+    seen = {}
+
+    def llm(message, model, system_prompt):
+        seen["model"] = model
+        return '{"verdict":"ok","issues":[]}'
+
+    cs.review_code("x", "code", llm_call=llm)
+    assert seen["model"] == "gemini-free"
+
+
+def test_review_code_empty_code_raises():
+    with pytest.raises(ValueError):
+        cs.review_code("x", "   ", llm_call=lambda m, mo, s: "{}")
+
+
+@pytest.mark.skipif(not _HAS_PY, reason="python3 nicht vorhanden")
+def test_solve_with_tests_attaches_review_on_pass():
+    gen = _SeqLLM(["def add(a,b):\n    return a+b"])
+    out = cs.solve_with_tests(
+        "addiere", "assert add(2,3)==5", llm_call=gen, allow_run=True, review=True
+    )
+    assert out["status"] == "passed"
+    assert "review" in out
+    assert out["review"]["verdict"] in {"ok", "issues", "unknown"}
