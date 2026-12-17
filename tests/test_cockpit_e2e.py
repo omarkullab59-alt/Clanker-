@@ -355,3 +355,21 @@ def test_index_has_mns_button(base_url):
     status, body = _get(base_url + "/")
     assert status == 200
     assert 'id="mnsbtn"' in body
+
+
+def test_health_endpoint_runs(base_url):
+    status, body = _get(base_url + "/api/health")
+    assert status == 200
+    data = json.loads(body)
+    assert data["verdict"] in {"ok", "degraded", "broken", "unknown"}
+    names = {c["name"] for c in data["checks"]}
+    assert {"motor", "web", "module"} <= names
+    # Kernmodule müssen importierbar sein -> module-Check ok.
+    module = next(c for c in data["checks"] if c["name"] == "module")
+    assert module["ok"] is True
+
+
+def test_index_has_health_button(base_url):
+    status, body = _get(base_url + "/")
+    assert status == 200
+    assert 'id="healthbtn"' in body

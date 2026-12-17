@@ -239,6 +239,7 @@
           <button type="button" id="papersbtn" class="mic" title="Wissenschaftliche Paper suchen" aria-label="Wissenschaftliche Paper suchen">🎓</button>
           <button type="button" id="codebtn" class="mic" title="Code erzeugen (Ausführen nur auf Bestätigung)" aria-label="Code erzeugen">💻</button>
           <button type="button" id="mnsbtn" class="mic" title="Aufgabe durchs MNS-Netz leiten" aria-label="MNS-Netz">🧠</button>
+          <button type="button" id="healthbtn" class="mic" title="System-Zustand prüfen (Test-/Optimierungs-Gruppe)" aria-label="System-Zustand">⚙</button>
           <input type="file" id="fileinput" accept=".pdf,.txt,.md" hidden>
           <input id="chatin" autocomplete="off" placeholder="Nachricht an Clanker…" aria-label="Nachricht an Clanker">
           <button type="submit" class="send">SENDEN</button>
@@ -936,6 +937,28 @@
           showCode(d); logLine("Code erzeugt – Ausführung wartet auf Bestätigung"); setState("idle");
         }).catch(function(){ addMsg("Code erzeugen fehlgeschlagen (Dienst nicht erreichbar).","c"); logLine("Code-Dienst nicht erreichbar",true); setState("idle"); })
         .finally(function(){ lock(false); });
+    });
+  })();
+
+  // ---- Test-/Optimierungs-Gruppe: System-Zustand ----
+  (function setupHealth(){
+    var btn=document.getElementById("healthbtn");
+    if(!btn){ return; }
+    var busyH=false;
+    btn.addEventListener("click", function(){
+      if(busyH){ return; }
+      busyH=true; btn.disabled=true; btn.style.opacity="0.5";
+      logLine("System-Zustand wird geprüft"); setState("work");
+      fetch("/api/health").then(function(r){return r.json();}).then(function(d){
+        var lines=["System-Zustand: "+(d.verdict||"?")];
+        (d.checks||[]).forEach(function(c){
+          lines.push((c.ok?"✓ ":"✗ ")+c.name+(c.critical?" (kritisch)":"")+": "+(c.detail||""));
+        });
+        if(d.hints&&d.hints.length){ lines.push("Vorschläge:"); d.hints.forEach(function(h){ lines.push("  - "+h); }); }
+        addMsg(lines.join("\n"), "c");
+        logLine("Zustand: "+(d.verdict||"?"), d.verdict!=="ok"); setState("idle");
+      }).catch(function(){ addMsg("Zustands-Prüfung fehlgeschlagen (Dienst nicht erreichbar).","c"); logLine("Health-Dienst nicht erreichbar",true); setState("idle"); })
+        .finally(function(){ busyH=false; btn.disabled=false; btn.style.opacity=""; });
     });
   })();
 
