@@ -130,9 +130,20 @@ def run_mns(
     verifier=None,
     shared: dict | None = None,
     max_workers: int = 3,
+    manage: bool = False,
+    checker=None,
+    manager_rounds: int = 2,
 ) -> dict:
-    """Fuehrt eine Aufgabe durch MNS mit echten (oder injizierten) Ministerien."""
+    """Fuehrt eine Aufgabe durch MNS mit echten (oder injizierten) Ministerien.
+
+    Mit ``manage=True`` wird jeder Ministeriums-Worker vom Manager umhuellt
+    (Pruefung + bounded Nachbesserung).
+    """
     worker = make_dispatcher(registry=registry, router=router)
+    if manage:
+        from scripts.manager import managed_worker
+
+        worker = managed_worker(worker, checker=checker, max_rounds=manager_rounds)
     return orchestrator.orchestrate(
         task,
         worker,
