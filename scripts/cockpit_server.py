@@ -329,6 +329,27 @@ def cockpit_code(
     }
 
 
+def cockpit_mns(task: str) -> dict[str, Any]:
+    """Fuehrt eine Aufgabe durch das MNS-Netz (Routing → Ministerien → Verifikation)."""
+    import sys as _sys
+
+    if str(ROOT) not in _sys.path:
+        _sys.path.insert(0, str(ROOT))
+    from scripts import ministries
+
+    try:
+        result = ministries.run_mns(task)
+    except ValueError as error:
+        return {"status": "invalid", "message": str(error)}
+    return {
+        "status": result["status"],
+        "mode": result["mode"],
+        "output": result["output"],
+        "verification": result["verification"],
+        "trace": result["trace"],
+    }
+
+
 def cockpit_status() -> dict[str, Any]:
     return {
         "status": "ok",
@@ -768,6 +789,7 @@ class CockpitHandler(BaseHTTPRequestHandler):
             "/api/knowledge",
             "/api/papers",
             "/api/code",
+            "/api/mns",
             "/api/upload",
             "/api/web",
         } else "unknown"
@@ -1287,6 +1309,22 @@ class CockpitHandler(BaseHTTPRequestHandler):
                 return
             if result["status"] == "error":
                 self.send_json(422, {"status": "error", "message": result["message"]})
+                return
+            self.send_json(200, result)
+            return
+        if path == "/api/mns":
+            payload = self._read_json()
+            task = payload.get("task")
+            if not isinstance(task, str) or not task.strip():
+                raise RequestError(400, "invalid", "task muss ein nicht leerer String sein.")
+            task = task.strip()
+            if len(task) > MAX_CODE_TASK_CHARS:
+                raise RequestError(
+                    400, "invalid", f"task darf höchstens {MAX_CODE_TASK_CHARS} Zeichen enthalten."
+                )
+            result = cockpit_mns(task)
+            if result["status"] == "invalid":
+                self.send_json(400, {"status": "invalid", "message": result["message"]})
                 return
             self.send_json(200, result)
             return

@@ -325,3 +325,33 @@ def test_code_endpoint_blocks_dangerous_code(base_url):
     assert status == 200
     data = json.loads(body)
     assert data["execution"]["status"] == "blocked"
+
+
+def test_mns_endpoint_requires_task(base_url):
+    status, _ = _post(base_url + "/api/mns", {})
+    assert status == 400
+
+
+def test_mns_endpoint_runs(base_url, monkeypatch):
+    monkeypatch.setattr(
+        cockpit_server,
+        "cockpit_mns",
+        lambda task: {
+            "status": "ok",
+            "mode": "breadth",
+            "output": "ergebnis",
+            "verification": {"ok": True, "unit": True, "integration": True, "final": True},
+            "trace": [{"stage": "classify", "mode": "breadth", "subtasks": 2}],
+        },
+    )
+    status, body = _post(base_url + "/api/mns", {"task": "1. a\n2. b"})
+    assert status == 200
+    data = json.loads(body)
+    assert data["mode"] == "breadth"
+    assert data["output"] == "ergebnis"
+
+
+def test_index_has_mns_button(base_url):
+    status, body = _get(base_url + "/")
+    assert status == 200
+    assert 'id="mnsbtn"' in body
