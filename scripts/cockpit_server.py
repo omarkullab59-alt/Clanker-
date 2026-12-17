@@ -343,7 +343,22 @@ def cockpit_status() -> dict[str, Any]:
         "web": web_enabled(),
         "upload": True,
         "cards": len(load_cards()),
+        "local": _local_summary(),
     }
+
+
+def _local_summary() -> dict[str, Any]:
+    """Status des optionalen lokalen Modells (ohne Netzzugriff)."""
+    import sys as _sys
+
+    if str(ROOT) not in _sys.path:
+        _sys.path.insert(0, str(ROOT))
+    try:
+        from scripts import local_models
+
+        return local_models.summary()
+    except Exception:  # noqa: BLE001 - Status darf nie den Server stoeren
+        return {"configured": False, "base": "", "loopback": True, "role": "fallback"}
 
 
 def cockpit_chat(message: str) -> dict[str, Any]:

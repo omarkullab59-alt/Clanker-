@@ -29,22 +29,27 @@ model_list:
       model: nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b
       api_key: os.environ/NVIDIA_API_KEY
 
-  # Optional – lokales Modell über Ollama (nur falls genutzt):
-  # - model_name: local-ollama
-  #   litellm_params:
-  #     model: ollama/llama3.1
-  #     api_base: os.environ/OLLAMA_BASE_URL
+  # Lokales kleines Modell über Ollama (Maschinenraum-Boden, NIE Hauptmotor).
+  # Nur an 127.0.0.1. Greift erst als LETZTER Fallback, wenn alle freien Anbieter
+  # erschöpft/erreichbar sind. Läuft Ollama nicht, scheitert nur dieser letzte
+  # Versuch – die hosted-Kette davor bleibt unberührt. Modell-ID anpassbar
+  # (z. B. llama3.2:3b, qwen2.5:3b), je nachdem was lokal gepullt wurde.
+  - model_name: local-small
+    litellm_params:
+      model: ollama/llama3.2:3b
+      api_base: http://127.0.0.1:11434
 
 litellm_settings:
   drop_params: true
   num_retries: 2
   # Automatische Fallbacks: ist der Standard (gemini-free) erschöpft/fehlerhaft,
   # versucht LiteLLM der Reihe nach die nächsten freien Anbieter – kein manuelles Umschalten nötig.
+  # local-small steht überall als LETZTER Eintrag: der kostenlose Boden, wenn alles andere erschöpft ist.
   fallbacks:
-    - gemini-free: ["groq-free", "openrouter-free", "nvidia-free"]
-    - groq-free: ["openrouter-free", "nvidia-free", "gemini-free"]
-    - openrouter-free: ["nvidia-free", "gemini-free", "groq-free"]
-    - nvidia-free: ["gemini-free", "groq-free", "openrouter-free"]
+    - gemini-free: ["groq-free", "openrouter-free", "nvidia-free", "local-small"]
+    - groq-free: ["openrouter-free", "nvidia-free", "gemini-free", "local-small"]
+    - openrouter-free: ["nvidia-free", "gemini-free", "groq-free", "local-small"]
+    - nvidia-free: ["gemini-free", "groq-free", "openrouter-free", "local-small"]
 
 # OpenClaw/Clients sprechen OpenClaw → LiteLLM über http://localhost:4000 (OpenAI-kompatibel),
 # als Modellname "gemini-free". Anbieterwechsel = nur den Modellnamen ändern, kein Code.
