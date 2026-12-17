@@ -57,3 +57,11 @@ def test_load_manifest_invalid(tmp_path):
 def test_load_manifest_missing(tmp_path):
     with pytest.raises(mr.MachineRoomError):
         mr.load_manifest(tmp_path / "fehlt.yaml")
+
+
+def test_sections_of_kind_narrow_excludes_llms():
+    narrow = mr.sections_of_kind("narrow")
+    llm = mr.sections_of_kind("llm")
+    assert {"embedding", "reranker", "classifier", "ner", "stt", "tts"} <= set(narrow)
+    assert "llm_worker" in llm and "code_worker" in llm
+    assert set(narrow).isdisjoint(llm)

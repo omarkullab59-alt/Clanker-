@@ -67,6 +67,12 @@ def default_for(section: str, manifest: dict | None = None) -> dict | None:
     return None
 
 
+def sections_of_kind(kind: str, manifest: dict | None = None) -> list[str]:
+    """Sektionen eines Typs: ``narrow`` (enge Aufgaben-KI) oder ``llm``."""
+    data = manifest or load_manifest()
+    return sorted(s for s in data["sections"] if data["sections"][s].get("kind") == kind)
+
+
 def summary(manifest: dict | None = None) -> dict:
     """Ueberblick: Sektion -> empfohlenes Modell + Lizenz + Kandidatenzahl."""
     data = manifest or load_manifest()

@@ -7,10 +7,13 @@
 # vor dem Pull jeweils am offiziellen Model-Card prüfen.
 #
 # "default" ist die empfohlene, möglichst permissiv lizenzierte Erstwahl.
+# "kind": narrow = enge Aufgaben-KI (kein LLM) | llm = kleines Sprachmodell.
+# "hf_repo" = Hugging-Face-Repo für den automatischen Pull (sonst manuell).
 
 sections:
   embedding:
     task: "Semantische Suche / RAG (Texte in Vektoren)"
+    kind: narrow
     default: all-MiniLM-L6-v2
     options:
       - name: all-MiniLM-L6-v2
@@ -18,65 +21,91 @@ sections:
         dim: 384
         license: Apache-2.0
         source: "sentence-transformers/all-MiniLM-L6-v2"
+        hf_repo: "sentence-transformers/all-MiniLM-L6-v2"
         note: "winzig, schnell auf CPU, bewährter Standard"
       - name: gte-small
         params: "~33M"
         dim: 384
         license: MIT
         source: "thenlper/gte-small"
+        hf_repo: "thenlper/gte-small"
       - name: multilingual-e5-small
         params: "~118M"
         dim: 384
         license: MIT
         source: "intfloat/multilingual-e5-small"
+        hf_repo: "intfloat/multilingual-e5-small"
         note: "mehrsprachig (gut für Deutsch)"
-      - name: EmbeddingGemma
-        params: "~300M"
-        dim: 768
-        license: Gemma
-        source: "google/embeddinggemma"
       - name: bge-m3
         params: "~560M"
         dim: 1024
         license: MIT
         source: "BAAI/bge-m3"
+        hf_repo: "BAAI/bge-m3"
         note: "stark mehrsprachig, aber schwerer"
 
   reranker:
     task: "Suchtreffer nachsortieren (Qualität vor Quantität)"
+    kind: narrow
     default: ms-marco-MiniLM-L6-v2
     options:
       - name: ms-marco-MiniLM-L6-v2
         license: Apache-2.0
         source: "cross-encoder/ms-marco-MiniLM-L-6-v2"
+        hf_repo: "cross-encoder/ms-marco-MiniLM-L-6-v2"
         note: "klein, CPU-tauglich"
       - name: bge-reranker-v2-m3
         license: Apache-2.0
         source: "BAAI/bge-reranker-v2-m3"
+        hf_repo: "BAAI/bge-reranker-v2-m3"
         note: "stärker, mehrsprachig, etwas schwerer"
 
   classifier:
     task: "Intent-/Themen-Routing (welches Ministerium?)"
+    kind: narrow
     default: all-MiniLM-L6-v2+setfit
     options:
       - name: all-MiniLM-L6-v2+setfit
         license: Apache-2.0
+        hf_repo: "sentence-transformers/all-MiniLM-L6-v2"
         note: "Few-Shot-Klassifikation auf dem MiniLM-Encoder (SetFit)"
 
   ner:
     task: "Entitäten/Begriffe erkennen"
+    kind: narrow
     default: gliner-small
     options:
       - name: gliner-small
         license: Apache-2.0
         source: "urchade/gliner_small"
+        hf_repo: "urchade/gliner_small"
         note: "flexible Zero-Shot-NER"
       - name: spacy-small
         license: MIT
-        note: "spaCy de_core_news_sm / en_core_web_sm"
+        note: "spaCy de_core_news_sm / en_core_web_sm (eigener Download)"
+
+  stt:
+    task: "Sprache zu Text"
+    kind: narrow
+    default: faster-whisper-base
+    options:
+      - name: faster-whisper-base
+        license: MIT
+        hf_repo: "Systran/faster-whisper-base"
+        note: "base/small reichen auf CPU"
+
+  tts:
+    task: "Text zu Sprache"
+    kind: narrow
+    default: piper
+    options:
+      - name: piper
+        license: MIT
+        note: "schnelle lokale Stimmen (eigener Voice-Download)"
 
   llm_worker:
     task: "Kleiner Allrounder: Fallback + Hintergrund (nie Hauptmotor)"
+    kind: llm
     default: qwen2.5:3b
     options:
       - name: qwen2.5:3b
@@ -100,6 +129,7 @@ sections:
 
   code_worker:
     task: "Kleiner Code-Helfer im Maschinenraum (gated, Fallback)"
+    kind: llm
     default: qwen2.5-coder:3b
     options:
       - name: qwen2.5-coder:1.5b
@@ -108,19 +138,3 @@ sections:
       - name: qwen2.5-coder:3b
         license: Apache-2.0
         source: "ollama pull qwen2.5-coder:3b"
-
-  stt:
-    task: "Sprache zu Text"
-    default: faster-whisper-base
-    options:
-      - name: faster-whisper-base
-        license: MIT
-        note: "base/small reichen auf CPU"
-
-  tts:
-    task: "Text zu Sprache"
-    default: piper
-    options:
-      - name: piper
-        license: MIT
-        note: "schnelle lokale Stimmen"
