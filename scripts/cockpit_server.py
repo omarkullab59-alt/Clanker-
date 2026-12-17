@@ -350,6 +350,44 @@ def cockpit_mns(task: str) -> dict[str, Any]:
     }
 
 
+def cockpit_health() -> dict[str, Any]:
+    """Leichter System-Zustand über die Test-/Optimierungs-Gruppe (ohne schwere Läufe).
+
+    Nutzt nur billige, sofortige Signale (Motor/Web/Lokal erreichbar? Kernmodule
+    importierbar?) – kein pytest/ruff auf der VM. Liefert Urteil + Vorschläge.
+    """
+    import sys as _sys
+
+    if str(ROOT) not in _sys.path:
+        _sys.path.insert(0, str(ROOT))
+    from scripts import test_group
+
+    def check(name: str):
+        if name == "motor":
+            return llm_enabled(), "LiteLLM erreichbar" if llm_enabled() else "Motor nicht erreichbar"
+        if name == "web":
+            return web_enabled(), "Web-Suche aktiv" if web_enabled() else "kein BRAVE_API_KEY (optional)"
+        if name == "module":
+            try:
+                import importlib
+
+                for mod in ("scripts.orchestrator", "scripts.ministries", "scripts.manager"):
+                    importlib.import_module(mod)
+                return True, "Kernmodule importierbar"
+            except Exception as error:  # noqa: BLE001 - Importfehler ist ein echter Mangel
+                return False, f"Importfehler: {type(error).__name__}"
+        return False, "unbekannter Check"
+
+    # 'web' ist unkritisch (optional); 'motor'/'module' zählen stärker.
+    original_critical = test_group.CRITICAL
+    try:
+        test_group.CRITICAL = {"module"}
+        result = test_group.run(check, names=["motor", "web", "module"])
+    finally:
+        test_group.CRITICAL = original_critical
+    return result
+
+
 def cockpit_status() -> dict[str, Any]:
     return {
         "status": "ok",
@@ -782,6 +820,7 @@ class CockpitHandler(BaseHTTPRequestHandler):
     def _unexpected_error(self, path: str, error: Exception) -> None:
         safe_path = path if path in {
             "/api/status",
+            "/api/health",
             "/api/cards",
             "/api/cards.tsv",
             "/api/chat",
@@ -804,6 +843,9 @@ class CockpitHandler(BaseHTTPRequestHandler):
         query = query or {}
         if path == "/api/status":
             self.send_json(200, cockpit_status())
+            return
+        if path == "/api/health":
+            self.send_json(200, cockpit_health())
             return
         if path == "/api/cards":
             self.send_json(200, {"status": "ok", "cards": load_cards()})
