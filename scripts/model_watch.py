@@ -65,7 +65,13 @@ def main() -> int:
     )
     try:
         proposal = build_proposal(
-            current_models=("gemini-free", "groq-free", "openrouter-free", "nvidia-free"),
+            current_models=(
+                "gemini-free",
+                "groq-free",
+                "openrouter-free",
+                "nvidia-free",
+                "local-small",
+            ),
             discovered_models=discovered,
         )
     except (OSError, ValueError, json.JSONDecodeError) as error:
