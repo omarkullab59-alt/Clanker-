@@ -17,6 +17,7 @@ Regeln (siehe CLAUDE.md):
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -577,6 +578,7 @@ def solve_with_tests(
     allow_run: bool = False,
     max_rounds: int = 3,
     timeout: float = 5.0,
+    review: bool = False,
 ) -> dict:
     """Test-getriebene Schleife: erzeugen -> Tests in der Sandbox -> bei Fehler ueberarbeiten.
 
@@ -584,6 +586,10 @@ def solve_with_tests(
     Zeilen). Gate: Ohne ``allow_run=True`` wird nichts ausgefuehrt; es kommt nur die
     erste Generierung als ``needs_confirmation`` zurueck. Mit Bestaetigung laeuft die
     Schleife bis die Tests bestehen oder ``max_rounds`` erreicht ist.
+
+    Mit ``review=True`` laeuft nach bestandenen Tests zusaetzlich ein
+    Review-Pass (``review_code``) auf dem Review-Modell und haengt das Urteil
+    unter ``review`` an das Ergebnis.
     """
     if not isinstance(tests, str) or not tests.strip():
         raise ValueError("tests darf nicht leer sein")
@@ -636,7 +642,7 @@ def solve_with_tests(
             }
         )
         if last_exec["status"] == "ok":
-            return {
+            result = {
                 "status": "passed",
                 "language": lang,
                 "task": generated["task"],
@@ -645,6 +651,11 @@ def solve_with_tests(
                 "rounds": rounds,
                 "execution": last_exec,
             }
+            if review:
+                result["review"] = review_code(
+                    generated["task"], code, language=lang, llm_call=llm_call, model=model
+                )
+            return result
         # Blockiert oder Sprache fehlt -> kein Nachbessern moeglich.
         if last_exec["status"] in {"blocked", "unavailable"}:
             break
@@ -665,4 +676,68 @@ def solve_with_tests(
         "attempts": len(rounds),
         "rounds": rounds,
         "execution": last_exec,
+    }
+
+
+# --- Review-Schicht (zweite Meinung, anderes Modell) ----------------------
+
+_REVIEW_SYSTEM_PROMPT = (
+    "Du bist ein strenger Code-Reviewer. Bewerte den Code gegen die Aufgabe. "
+    'Antworte NUR als JSON-Objekt: {"verdict": "ok" oder "issues", '
+    '"issues": [kurze Strings]}. Kein Text davor oder danach.'
+)
+
+
+def _parse_review(raw: str) -> dict:
+    """Liest das Reviewer-Urteil tolerant (JSON bevorzugt, sonst Heuristik)."""
+    text = (raw or "").strip()
+    match = re.search(r"\{.*\}", text, re.DOTALL)
+    if match:
+        try:
+            data = json.loads(match.group(0))
+            verdict = str(data.get("verdict", "")).lower().strip()
+            issues = data.get("issues") or []
+            if not isinstance(issues, list):
+                issues = [str(issues)]
+            issues = [str(i) for i in issues if str(i).strip()]
+            if verdict not in {"ok", "issues"}:
+                verdict = "issues" if issues else "unknown"
+            return {"verdict": verdict, "issues": issues}
+        except (ValueError, TypeError):
+            pass
+    low = text.lower()
+    if low and "ok" in low and "issue" not in low and "fehler" not in low:
+        return {"verdict": "ok", "issues": []}
+    return {"verdict": "unknown", "issues": []}
+
+
+def review_code(
+    task: str,
+    code: str,
+    language: str = DEFAULT_LANGUAGE,
+    llm_call=None,
+    model: str | None = None,
+) -> dict:
+    """Zweite Meinung: ein Critic-Pass, per Routing auf einem ANDEREN Modell.
+
+    Der Pruefer soll nicht der Autor sein, darum ``model_for("review")`` als
+    Standard. Rueckgabe: ``{status, verdict, issues, model, raw}`` mit
+    ``verdict`` aus ``ok`` / ``issues`` / ``unknown``.
+    """
+    if not isinstance(code, str) or not code.strip():
+        raise ValueError("code darf nicht leer sein")
+    caller = llm_call or _default_llm_call
+    chosen = model or model_for("review")
+    prompt = (
+        f"Sprache: {language}\nAufgabe: {task}\n\nCode:\n{code}\n\n"
+        "Bewerte knapp: Ist der Code korrekt und erfuellt er die Aufgabe?"
+    )
+    raw = caller(prompt, chosen, _REVIEW_SYSTEM_PROMPT)
+    parsed = _parse_review(raw)
+    return {
+        "status": "ok",
+        "verdict": parsed["verdict"],
+        "issues": parsed["issues"],
+        "model": chosen,
+        "raw": raw,
     }
