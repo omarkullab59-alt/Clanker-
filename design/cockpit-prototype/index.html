@@ -238,6 +238,7 @@
           <button type="button" id="knowbtn" class="mic" title="In Wikipedia nachschlagen" aria-label="In Wikipedia nachschlagen">📖</button>
           <button type="button" id="papersbtn" class="mic" title="Wissenschaftliche Paper suchen" aria-label="Wissenschaftliche Paper suchen">🎓</button>
           <button type="button" id="codebtn" class="mic" title="Code erzeugen (Ausführen nur auf Bestätigung)" aria-label="Code erzeugen">💻</button>
+          <button type="button" id="mnsbtn" class="mic" title="Aufgabe durchs MNS-Netz leiten" aria-label="MNS-Netz">🧠</button>
           <input type="file" id="fileinput" accept=".pdf,.txt,.md" hidden>
           <input id="chatin" autocomplete="off" placeholder="Nachricht an Clanker…" aria-label="Nachricht an Clanker">
           <button type="submit" class="send">SENDEN</button>
@@ -934,6 +935,40 @@
           if(d.status!=="ok"){ addMsg("Konnte keinen Code erzeugen: "+(d.message||"Fehler")+".","c"); logLine("Code: "+(d.message||"Fehler"),true); setState("idle"); return; }
           showCode(d); logLine("Code erzeugt – Ausführung wartet auf Bestätigung"); setState("idle");
         }).catch(function(){ addMsg("Code erzeugen fehlgeschlagen (Dienst nicht erreichbar).","c"); logLine("Code-Dienst nicht erreichbar",true); setState("idle"); })
+        .finally(function(){ lock(false); });
+    });
+  })();
+
+  // ---- MNS: Aufgabe durchs Netz leiten ----
+  (function setupMns(){
+    var btn=document.getElementById("mnsbtn"), inp=document.getElementById("chatin");
+    if(!btn||!inp){ return; }
+    var busyM=false;
+    function lock(on){ busyM=on; btn.disabled=on; btn.style.opacity=on?"0.5":""; }
+    function traceText(d){
+      var lines=[];
+      (d.trace||[]).forEach(function(s){
+        if(s.stage==="classify"){ lines.push("Klassifikation: "+s.mode+" ("+s.subtasks+" Teil(e))"); }
+        else if(s.stage==="route"){ lines.push("Routing: "+s.mode+", "+s.workers+" Worker"); }
+        else if(s.stage==="worker"){ lines.push("  → Worker: "+String(s.subtask).slice(0,48)); }
+        else if(s.stage==="verify"){ lines.push("Verifikation: ok="+s.ok+" (Einheit="+s.unit+", Integration="+s.integration+", final="+s.final+")"); }
+      });
+      return lines.join("\n");
+    }
+    btn.addEventListener("click", function(){
+      if(busyM){ return; }
+      var q=(inp.value||"").trim();
+      if(!q){ logLine("MNS: bitte zuerst eine Aufgabe eingeben"); inp.focus(); return; }
+      inp.value=""; lock(true);
+      addMsg("🧠 MNS-Aufgabe: "+q, "u"); logLine("MNS-Lauf: "+q); setState("work");
+      fetch("/api/mns",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({task:q})})
+        .then(function(r){return r.json();}).then(function(d){
+          if(d.status==="invalid"){ addMsg("MNS: "+(d.message||"ungültige Aufgabe"),"c"); setState("idle"); return; }
+          var head="MNS ["+d.mode+(d.status==="ok"?", verifiziert":", unverifiziert")+"]";
+          var body=(d.output||"").trim()||"(keine Ausgabe)";
+          addMsg(head+"\n\n"+body+"\n\n"+traceText(d), "c");
+          logLine("MNS fertig: "+d.mode+" / "+d.status, d.status!=="ok"); setState("idle");
+        }).catch(function(){ addMsg("MNS fehlgeschlagen (Dienst nicht erreichbar).","c"); logLine("MNS-Dienst nicht erreichbar",true); setState("idle"); })
         .finally(function(){ lock(false); });
     });
   })();
